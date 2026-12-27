@@ -1,8 +1,8 @@
 // The build substitutes an immutable, complete list of public files.
 const PREFIX = 'any-mixing-shell-'
-const VERSION = PREFIX + '6d1c9d79f80ca6b03b71'
+const VERSION = PREFIX + '6e1bc4a607a311c70005'
 const root = new URL(self.registration.scope).pathname
-const FILES = new Set(["/assets/download.worker-RcfeuDXC.js","/assets/index-CZ86zYUc.js","/assets/index-DHMif0jP.css","/assets/mp3-BxzrsqzD.wasm","/assets/tab-capture.worker-BXO9aHfi.js","/bpm-worker.js","/icon.svg","/index.html","/licenses/LAME-COPYING.txt","/licenses/swc-helpers.txt","/licenses/wasm-media-encoders.txt","/licenses/zip.js-zip.js.txt","/stretch-worklet.js"].map(path => root + path.slice(1)))
+const FILES = new Set(["/assets/download.worker-RcfeuDXC.js","/assets/index-CEZGKKb5.js","/assets/index-UtIYlvyo.css","/assets/mp3-BxzrsqzD.wasm","/assets/tab-capture.worker-BXO9aHfi.js","/bpm-worker.js","/icon.svg","/index.html","/licenses/LAME-COPYING.txt","/licenses/swc-helpers.txt","/licenses/wasm-media-encoders.txt","/licenses/zip.js-zip.js.txt","/stretch-worklet.js"].map(path => root + path.slice(1)))
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
