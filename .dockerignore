@@ -1,0 +1,10 @@
+**
+!Dockerfile
+!package.json
+!scripts/cloud.mjs
+!scripts/download.mjs
+!scripts/public-tunnel.mjs
+!src/mixer/providers.js
+!yt-dlp/COPYING
+!yt-dlp/LICENSE
+!yt-dlp/THIRD_PARTY_LICENSES.txt

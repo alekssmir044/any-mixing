@@ -30,7 +30,8 @@ function routable({address}) {
     && !address.includes('%') && !excluded.check(address,'ipv6')
 }
 
-export async function openTunnel() {
+export async function openTunnel({maxBytes=Infinity,onLimit}={}) {
+  let received=0
   const credentials='user:'+randomBytes(24).toString('hex')
   const auth='Basic '+Buffer.from(credentials).toString('base64')
   const sockets=new Set()
@@ -55,6 +56,14 @@ export async function openTunnel() {
       if (!selected) return deny('403 Forbidden')
       const peer=net.createConnection({host:selected.address,port:443})
       track(peer)
+      // Account for manifests, redirects and streams without Content-Length.
+      if (onLimit) peer.on('data',chunk=>{
+        received+=chunk.length
+        if(received>maxBytes) {
+          peer.destroy()
+          onLimit()
+        }
+      })
       client.once('close',()=>peer.destroy())
       peer.once('close',()=>client.destroy())
       peer.once('connect',()=>{

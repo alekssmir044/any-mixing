@@ -8,14 +8,16 @@ import {pipeline} from 'node:stream/promises'
 import {fileURLToPath} from 'node:url'
 import {openTunnel,publicHost} from './public-tunnel.mjs'
 
-const executable=fileURLToPath(new URL('../yt-dlp/yt-dlp_macos',import.meta.url))
+const macBinary=fileURLToPath(new URL('../yt-dlp/yt-dlp_macos',import.meta.url))
+const linuxBinary=fileURLToPath(new URL('../yt-dlp/yt-dlp_linux',import.meta.url))
+const extractors='youtube,youtubeytbe,soundcloud,soundcloud:set,soundcloud:related,bandcamp,vimeo,tiktok,vm.tiktok,vk,vk:wallpost,rutube,rutube:embed,mixcloud,dailymotion,wikimedia.org,archive.org'
 const limit=120*1024*1024
 const types=new Map(Object.entries({
   mp3:'audio/mpeg',m4a:'audio/mp4',flac:'audio/flac',webm:'audio/webm',
   ogg:'audio/ogg',opus:'audio/ogg',aac:'audio/aac',wav:'audio/wav'
 }))
 const malformed='Вставьте HTTPS-ссылку на один общедоступный трек.'
-class Failure extends Error {
+export class Failure extends Error {
   constructor(status,message){super(message);this.status=status}
 }
 
@@ -47,11 +49,13 @@ function reason(stderr) {
 
 // All arguments are fixed except the validated URL after "--", a private
 // loopback proxy and the Node binary that already runs this application.
-export async function fetchAudio(url,dir,proxy,signal) {
+export async function fetchAudio(url,dir,proxy,signal,hosted=false) {
+  const executable=hosted && process.platform==='linux' ? linuxBinary : macBinary
   signal.throwIfAborted()
   const args=[
     '--ignore-config','--no-plugin-dirs','--no-cache-dir','--no-remote-components',
     '--no-js-runtimes','--js-runtimes','node:'+process.execPath,'--proxy',proxy,
+    ...(hosted ? ['--use-extractors',extractors,'--no-part','--no-continue'] : []),
     '--no-playlist','--playlist-items','1','--no-progress','--no-simulate',
     '--socket-timeout','20','--retries','2','--fragment-retries','2',
     '--max-filesize',String(limit),'--match-filter','!is_live & !is_upcoming & duration <=? 3600',
@@ -66,7 +70,7 @@ export async function fetchAudio(url,dir,proxy,signal) {
     })
     let stdout='',stderr=''
     const stop=()=>{
-      // The portable macOS launcher, its Python child and any JS runtime
+      // The standalone launcher, its Python child and any JS runtime
       // belong to this private process group.
       if(child.pid)try {process.kill(-child.pid,'SIGKILL')} catch { /* already stopped */ }
     }
@@ -76,7 +80,7 @@ export async function fetchAudio(url,dir,proxy,signal) {
       if(stdout.length>65536)stop()
     })
     child.stderr.setEncoding('utf8').on('data',chunk=>{stderr=(stderr+chunk).slice(-4096)})
-    child.on('error',()=>reject(new Failure(503,'Проверьте файл yt-dlp/yt-dlp_macos и права на запуск.')))
+    child.on('error',()=>reject(new Failure(503,hosted?'Сервис yt-dlp временно недоступен.':'Проверьте файл yt-dlp/yt-dlp_macos и права на запуск.')))
     child.on('close',code=>{
       signal.removeEventListener('abort',stop)
       if(signal.aborted)return reject(signal.reason)
@@ -99,40 +103,53 @@ export async function fetchAudio(url,dir,proxy,signal) {
 
 let busy=false
 export async function download(req,res,origin) {
+  return handleTrack(req,res,{origin})
+}
+
+// Only the separate cloud entry point can supply a hosted policy.
+export async function handleTrack(req,res,{origin,hosted,extract=fetchAudio}) {
   const fail=(status,message)=>{
     if(res.destroyed||res.headersSent)return
     res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'})
     res.end(JSON.stringify({message}))
   }
   if(req.method!=='POST')return fail(405,'Нужен POST.')
-  if(req.headers.host!==new URL(origin).host||req.headers.origin!==origin||
-    (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site']!=='same-origin')||
-    req.headers['content-type']!=='application/json')return fail(403,'Откройте приложение по локальному адресу.')
-  if(busy)return fail(409,'Дождитесь окончания текущей загрузки.')
+  if(req.headers.origin!==origin || req.headers['content-type']!=='application/json')return fail(403,'Откройте микшер и попробуйте снова.')
+  if(!hosted && (req.headers.host!==new URL(origin).host ||
+    (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site']!=='same-origin')))
+    return fail(403,'Откройте приложение по локальному адресу.')
+  if(busy)return fail(409,hosted?'Сервис занят. Повторите через несколько секунд.':'Дождитесь окончания текущей загрузки.')
   if(Number(req.headers['content-length'])>8192)return fail(413,malformed)
   const ctrl=new AbortController()
   res.on('close',()=>ctrl.abort())
   const timeout=setTimeout(()=>ctrl.abort(new Failure(504,'Источник слишком долго не отвечает. Повторите загрузку.')),180000)
-  let dir,proxy
-  busy=true
+  let dir,proxy,locked=false
   try {
-    let data=''
-    req.setEncoding('utf8')
-    for await(const chunk of req) {
-      data+=chunk
-      if(data.length>8192)throw new Failure(413,malformed)
+    const chunks=[]
+    let bytes=0
+    for await(const chunk of req.iterator({destroyOnReturn:false})) {
+      bytes+=chunk.length
+      if(bytes>8192)throw new Failure(413,malformed)
+      chunks.push(chunk)
     }
+    const data=Buffer.concat(chunks).toString('utf8')
     let body
     try {body=JSON.parse(data)} catch {throw new Failure(400,malformed)}
     const url=trackURL(body?.url)
-    if(process.platform!=='darwin')throw new Failure(503,'Загрузка по ссылке в этой сборке доступна на Mac.')
+    ctrl.signal.throwIfAborted()
+    if(busy)throw new Failure(409,'Сервис занят. Повторите через несколько секунд.')
+    if(hosted)hosted.check(req,new URL(url))
+    else if(process.platform!=='darwin')throw new Failure(503,'Загрузка по ссылке в этой сборке доступна на Mac.')
+    locked=busy=true
     dir=await mkdtemp(join(tmpdir(),'any-mixing-'))
-    proxy=await openTunnel()
-    const file=await fetchAudio(url,dir,proxy.url,ctrl.signal)
+    proxy=await openTunnel(hosted ? {maxBytes:limit+24*1024*1024,onLimit:()=>ctrl.abort(new Failure(413,'Трек больше 120 МБ.'))} : undefined)
+    const file=await extract(url,dir,proxy.url,ctrl.signal,!!hosted)
+    ctrl.signal.throwIfAborted()
+    hosted?.reserve(file.size)
     res.writeHead(200,{'Content-Type':file.type,'Content-Length':file.size,
       'Cache-Control':'no-store','X-Track-Name':encodeURIComponent(file.name),'X-Track-Key':file.key,
       'Content-Disposition':"attachment; filename*=UTF-8''"+encodeURIComponent(file.name)})
-    await pipeline(createReadStream(file.path),res)
+    await pipeline(createReadStream(file.path),res,{signal:ctrl.signal})
   } catch(e) {
     if(e instanceof Failure)fail(e.status,e.message)
     else fail(500,'Загрузка прервалась. Проверьте свободное место и повторите попытку.')
@@ -140,6 +157,6 @@ export async function download(req,res,origin) {
     clearTimeout(timeout)
     proxy?.close()
     if(dir)await rm(dir,{recursive:true,force:true}).catch(()=>{})
-    busy=false
+    if(locked)busy=false
   }
 }
