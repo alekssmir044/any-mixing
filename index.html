@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ru" translate="no">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src &#39;self&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;; object-src &#39;none&#39;; script-src &#39;self&#39; &#39;wasm-unsafe-eval&#39;; style-src &#39;self&#39; &#39;unsafe-inline&#39;; worker-src &#39;self&#39;; media-src blob:; connect-src https: &#39;self&#39;">
+
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#faf4ed">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow">
+  <title>ANY@MIXING</title>
+  <link rel="icon" href="/any-mixing/icon.svg" type="image/svg+xml">
+  <script type="module" crossorigin src="/any-mixing/assets/index-D5Ewt0An.js"></script>
+  <link rel="stylesheet" crossorigin href="/any-mixing/assets/index-CuiyjEP5.css">
+</head>
+<body>
+  <div id="startup" role="status" style="margin:12vh auto;padding:24px;max-width:460px;font:16px/1.5 system-ui,sans-serif;color:#423d66">
+    <strong>ANY<span style="color:#a44c69">@</span>MIXING</strong>
+    <p>Загружаем микшер…</p>
+  </div>
+  <div class="app" hidden>
+    <a class="skip" href="#mixer">К содержимому</a>
+    <header class="topbar">
+      <div class="brand" aria-label="ANY@MIXING">
+        <div class="brand-mark">ANY<span class="brand-at">@</span>MIXING</div>
+      </div>
+
+      <div class="topbar-folder" id="folderInfo" aria-live="polite" aria-atomic="true">
+        <strong id="folderName">Папка не выбрана</strong>
+        <span class="folder-count" id="folderCount"></span>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="engine-chip" id="engineChip" role="status" title="Звук ещё не запущен">
+          <i aria-hidden="true"></i>
+          <span id="engineLabel" class="sr-only">AUDIO STANDBY</span>
+        </div>
+        <input type="file" id="filesInput" accept="audio/*,.mp3,.wav,.wave,.ogg,.oga,.flac,.m4a,.aac,.opus,.aiff,.aif,.caf,.webm" multiple hidden>
+        <input type="file" id="folderInput" webkitdirectory multiple hidden>
+      </div>
+    </header>
+
+    <main class="workspace" id="mixer" tabindex="-1" aria-label="Микшер">
+      <aside class="library panel" aria-label="Библиотека треков">
+        <div class="library-head">
+          <h2>Треки</h2>
+          <div class="library-head-actions">
+            <span class="count-badge" id="trackCount">00</span>
+            <button class="library-pick" id="filesPickBtn" type="button" aria-label="Добавить аудиофайлы" title="Добавить один или несколько треков">
+              <span class="btn-plus" aria-hidden="true">+</span>ФАЙЛЫ
+            </button>
+            <button class="library-pick" id="libraryPickBtn" type="button" data-action="pick-folder" title="Выбрать другую папку с треками" hidden>
+              <span class="btn-plus" aria-hidden="true">+</span>ПАПКА
+            </button>
+          </div>
+        </div>
+
+        <form class="track-link" id="trackLinkForm" aria-label="Скачать трек по ссылке" aria-busy="false" novalidate>
+          <div class="link-line">
+            <input id="trackURL" aria-label="Ссылка на трек" aria-describedby="linkNote" type="url" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="Ссылка на трек" maxlength="4096" enterkeyhint="go" required>
+            <button type="submit" id="linkSubmit">Скачать</button>
+            <button type="button" id="linkCancel" hidden>Отмена</button>
+          </div>
+          <span id="linkProgress" role="status" hidden></span>
+          <p id="linkNote" role="status"></p>
+        </form>
+
+        <label class="search-box" for="trackSearch">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l5 5"></path></svg>
+          <input id="trackSearch" type="search" name="trackSearch" aria-label="Поиск по трекам" placeholder="Поиск…" autocomplete="off" spellcheck="false">
+        </label>
+
+        <div class="library-list" id="libraryList" aria-live="polite"></div>
+      </aside>
+
+      <section class="deck" id="deckA" data-deck="A" aria-label="Дека A"></section>
+
+      <aside class="transport panel" aria-label="Пульт управления">
+        <div class="transport-top">
+          <div class="live-deck" id="liveDeck">—</div>
+          <div class="live-label" id="liveLabel">тишина</div>
+        </div>
+
+        <div class="transport-buttons">
+          <div class="transport-keys">
+            <div class="deck-keys" role="group" aria-label="Воспроизведение по декам">
+              <button class="deck-key deck-key--a" id="deckKeyA" type="button" aria-label="Воспроизведение деки A" aria-keyshortcuts="1" title="1 — воспроизведение и пауза деки A">
+                <kbd>1</kbd>
+                <span class="deck-key-name"><i aria-hidden="true"></i>A</span>
+              </button>
+              <button class="deck-key deck-key--b" id="deckKeyB" type="button" aria-label="Воспроизведение деки B" aria-keyshortcuts="2" title="2 — воспроизведение и пауза деки B">
+                <kbd>2</kbd>
+                <span class="deck-key-name"><i aria-hidden="true"></i>B</span>
+              </button>
+            </div>
+            <button class="action-key action-key--enter" id="dropBtn" type="button" aria-label="Запустить обе деки" aria-keyshortcuts="Enter">
+              <kbd>ENTER</kbd>
+              <span class="action-name">ПАРАЛЛЕЛЬ</span>
+              <span class="action-hint" id="dropHint">запустить A + B</span>
+            </button>
+          </div>
+          <button class="panic-btn" id="panicBtn" type="button" aria-keyshortcuts="Escape">
+            <kbd>ESC</kbd><span>СТОП</span>
+          </button>
+        </div>
+
+        <div class="transport-outputs" id="outputsBlock">
+          <label class="output-row" for="mainOutput">
+            <span class="output-label">ОСНОВНОЙ</span>
+            <select class="output-select" id="mainOutput" aria-label="Основной вывод звука"></select>
+          </label>
+          <label class="output-row" for="previewOutput">
+            <span class="output-label">НАУШНИКИ</span>
+            <select class="output-select" id="previewOutput" aria-label="Вывод для прослушки"></select>
+          </label>
+        </div>
+
+        <div class="transport-master">
+          <div class="master-head">
+            <span class="eyebrow">MASTER</span>
+            <b id="masterValue">82%</b>
+          </div>
+          <input class="range range--master" id="masterVol" type="range" min="0" max="100" step="1" value="82" aria-label="Общая громкость">
+          <div class="meter" id="masterMeter" aria-hidden="true"></div>
+        </div>
+      </aside>
+
+      <section class="deck" id="deckB" data-deck="B" aria-label="Дека B"></section>
+    </main>
+
+    <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
+  </div>
+  <noscript>Для работы с аудио включите JavaScript в браузере.</noscript>
+</body>
+</html>
