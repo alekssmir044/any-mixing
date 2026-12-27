@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createServer} from 'node:http'
 import {once} from 'node:events'
-import {download,trackURL} from '../scripts/download.mjs'
+import {download,trackURL,extractionFailure} from '../scripts/download.mjs'
 
 test('link import validates one HTTPS track without local addresses or credentials',()=>{
   const link='https://music.youtube.com/watch?v=abcdefghijk&list=PLdemo&index=1'
@@ -34,5 +34,24 @@ test('only same-origin JSON POST can request an import and errors never echo lin
     assert.equal(res.status,status)
     assert.equal(res.headers.get('cache-control'),'no-store')
     assert.doesNotMatch(await res.text(),/private-test/)
+  }
+})
+
+test('yt-dlp failures report the final error without exposing the source or credentials',()=>{
+  const warning='WARNING: sign in with cookies, HTTP Error 403\nERROR: first failed attempt\n'
+  for(const [cause,code] of [
+    ['Sign in to confirm you’re not a bot','verification'],
+    ['A CAPTCHA challenge before playback','verification'],
+    ['HTTP Error 403: Forbidden','forbidden'],
+    ['HTTP Error 429','rate_limit'],
+    ['Sign in to confirm your age','restricted'],
+    ['Requested format is not available','format'],
+    ['Tunnel connection failed: 403 Forbidden','network'],
+    ['unknown problem','other']
+  ]) {
+    const err=extractionFailure(warning+'ERROR: [youtube] demo: '+cause+' https://example.net/?secret=hidden')
+    assert.equal(err.status,422)
+    assert.equal(err.code,code)
+    assert.doesNotMatch(err.message,/example|hidden|secret|demo/)
   }
 })

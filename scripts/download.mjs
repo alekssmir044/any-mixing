@@ -34,17 +34,30 @@ export function trackURL(input) {
   return url.href
 }
 
-function reason(stderr) {
-  if(/larger than|max.file.?size|too large/i.test(stderr))return 'Трек больше 120 МБ.'
-  if(/duration|does not pass filter/i.test(stderr))return 'Выберите одну запись до 60 минут без прямой трансляции.'
-  if(/video is unavailable|HTTP Error 404/i.test(stderr))return 'Запись недоступна. Проверьте ссылку или выберите другую запись.'
-  if(/unsupported url|requested format is not available|no video formats/i.test(stderr))
-    return 'Нет отдельной аудиодорожки. Попробуйте другую ссылку на трек.'
-  if(/private|sign.in|login|cookies|forbidden|HTTP Error 40[13]|not available in your country/i.test(stderr))
-    return 'Источник ограничил доступ. Нужна открытая запись без входа в аккаунт.'
-  if(/timed out|network is unreachable|unable to connect|connection refused|tunnel connection failed/i.test(stderr))
-    return 'Источник не ответил. Проверьте соединение и ссылку.'
-  return 'Не удалось скачать трек. Проверьте ссылку и доступность записи.'
+// Keep errors and logs free of source URLs, temporary credentials and stderr.
+// A recoverable warning (e.g. cookies for one player) may precede the real error.
+export function extractionFailure(stderr) {
+  const last=stderr.split(/\r?\n/).findLast(line=>/^ERROR:/i.test(line))
+  const detail=last || stderr
+  const failure=(code,message)=>Object.assign(new Failure(422,message),{code})
+  if(/confirm (?:that )?you.re not a bot|captcha challenge|confirm you are not a bot/i.test(detail))
+    return failure('verification','Источник требует подтверждения, что запрос отправил человек. Можно добавить аудиофайл с устройства.')
+  if(/HTTP Error 429|too many requests|content isn.t available, try again later/i.test(detail))
+    return failure('rate_limit','Источник временно ограничил число запросов. Попробуйте позже.')
+  if(/larger than|max.file.?size|too large/i.test(detail))return failure('size','Трек больше 120 МБ.')
+  if(/duration|does not pass filter/i.test(detail))return failure('duration','Выберите одну запись до 60 минут без прямой трансляции.')
+  if(/video is unavailable|HTTP Error 404/i.test(detail))return failure('unavailable','Запись недоступна. Проверьте ссылку или выберите другую запись.')
+  if(/tunnel connection failed|timed out|network is unreachable|unable to connect|connection refused/i.test(detail))
+    return failure('network','Источник не ответил. Проверьте соединение и ссылку.')
+  if(/HTTP Error 403|forbidden/i.test(detail))return failure('forbidden','Источник отклонил запрос на скачивание (403). Можно добавить аудиофайл с устройства.')
+  if(/private|sign.in|login|HTTP Error 401|not available in your country/i.test(detail))
+    return failure('restricted','Источник ограничил доступ. Нужна открытая запись без входа в аккаунт.')
+  if(/unsupported url|requested format is not available|no video formats|only images/i.test(detail)) {
+    const code=/challenge solving failed|no supported javascript runtime/i.test(stderr)?'js_runtime':
+      /PO token/i.test(stderr)?'token_required':'format'
+    return failure(code,'Нет отдельной аудиодорожки. Попробуйте другую ссылку на трек.')
+  }
+  return failure('other','Не удалось скачать трек. Проверьте ссылку и доступность записи.')
 }
 
 // All arguments are fixed except the validated URL after "--", a private
@@ -84,7 +97,11 @@ export async function fetchAudio(url,dir,proxy,signal,hosted=false) {
     child.on('close',code=>{
       signal.removeEventListener('abort',stop)
       if(signal.aborted)return reject(signal.reason)
-      if(code!==0||!stdout.trim())return reject(new Failure(422,reason(stderr)))
+      if(code!==0||!stdout.trim()) {
+        const error=extractionFailure(stderr)
+        if(hosted)console.warn('yt-dlp failed:',error.code)
+        return reject(error)
+      }
       try {resolve(JSON.parse(stdout.trim()))} catch {reject(new Failure(422,'Выберите одну запись без плейлиста.'))}
     })
   })
