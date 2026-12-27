@@ -14,13 +14,15 @@ async function list(dir) {
   return results
 }
 // Keep notices available in the prebuilt, portable mixer.
-const notices = resolve(dist,'licenses')
-await mkdir(notices,{recursive:true})
-for (const name of ['wasm-media-encoders','@swc/helpers','@zip.js/zip.js']) {
-  const filename = name.replace(/^@/,'').replace('/','-')+'.txt'
-  await copyFile(resolve('node_modules',name,'LICENSE'),resolve(notices,filename))
+if (!pages) {
+  const notices = resolve(dist,'licenses')
+  await mkdir(notices,{recursive:true})
+  for (const name of ['wasm-media-encoders','@swc/helpers','@zip.js/zip.js']) {
+    const filename = name.replace(/^@/,'').replace('/','-')+'.txt'
+    await copyFile(resolve('node_modules',name,'LICENSE'),resolve(notices,filename))
+  }
+  await copyFile(resolve('licenses/LAME-COPYING.txt'),resolve(notices,'LAME-COPYING.txt'))
 }
-await copyFile(resolve('licenses/LAME-COPYING.txt'),resolve(notices,'LAME-COPYING.txt'))
 
 const files = (await list(dist)).sort()
 const template = await readFile(new URL('./sw.js',import.meta.url),'utf8')
@@ -31,8 +33,9 @@ for (const path of files) {
     throw Error('Файл за пределами состава приложения: '+path)
   }
   const b = await readFile(dist+path)
-  if (pages && /\.(?:js|html)$/.test(path) && b.includes('/api/track')) {
-    throw Error('В веб-сборке обнаружен вызов локального загрузчика в '+path)
+  if (pages && /\.(?:js|html)$/.test(path) &&
+      ['/api/track','trackLinkForm','getDisplayMedia','tab-capture.worker','download.worker'].some(item=>b.includes(item))) {
+    throw Error('В веб-сборке обнаружен загрузчик или запись вкладки в '+path)
   }
   hash.update(path).update('\0').update(b)
   bytes += b.length

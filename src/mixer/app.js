@@ -8,7 +8,10 @@
  */
 import { folderAudio, setTrackFolder, trackFolder } from './folder.ts';
 import { analyzeBpm } from './bpm.js';
-import { bindDownload } from './download.ts';
+
+// Only the Mac build needs the local importer and its MP3 encoder.
+const web = import.meta.env.MODE === 'pages';
+const bindDownload = web ? null : (await import('./download.ts')).bindDownload;
 
 export function createMixer() {
 
@@ -2180,8 +2183,8 @@ export function createMixer() {
       text.textContent = 'Попробуй другой запрос или очисти поиск.';
     } else if (state.folderName) {
       mark.textContent = '∅';
-      strong.textContent = trackFolder ? 'Папка для треков готова' : 'В папке нет аудио';
-      text.textContent = trackFolder ? 'Добавьте файлы или вставьте ссылку.' : 'Поддерживаются MP3, WAV, OGG, FLAC, M4A, AAC и OPUS.';
+      strong.textContent = !web && trackFolder ? 'Папка для треков готова' : 'В папке нет аудио';
+      text.textContent = !web && trackFolder ? 'Добавьте файлы или вставьте ссылку.' : 'Поддерживаются MP3, WAV, OGG, FLAC, M4A, AAC и OPUS.';
       wrap.append(mark, strong, text, makePickButton('ВЫБРАТЬ ДРУГУЮ ПАПКУ'));
       return wrap;
     } else {
@@ -2456,12 +2459,13 @@ export function createMixer() {
     }
     selecting = true;
     try {
-      const handle = await window.showDirectoryPicker({ id: 'any-mixing', mode: 'readwrite' });
+      const handle = await window.showDirectoryPicker({ id: 'any-mixing', mode: web ? 'read' : 'readwrite' });
       const entries = await folderAudio(handle, AUDIO_EXT);
       selectFolder(handle.name, entries, handle);
     } catch (error) {
       if (error.name !== 'AbortError') {
-        toast('Не удалось открыть папку. Выберите папку с доступом на чтение и запись.');
+        toast(web ? 'Не удалось открыть папку. Проверьте доступ на чтение.'
+          : 'Не удалось открыть папку. Выберите папку с доступом на чтение и запись.');
       }
     } finally { selecting = false; }
   }
@@ -2480,12 +2484,14 @@ export function createMixer() {
   function selectFolder(folderName, entries, handle) {
     entries.sort((a, b) => a.path.localeCompare(b.path, 'ru', { numeric: true, sensitivity: 'base' }));
     const tracks = entries.map(({ file, path }, index) => makeTrack(file, index, path));
-    setTrackFolder(handle);
-    updateDestination(!handle);
+    if (!web) {
+      setTrackFolder(handle);
+      updateDestination(!handle);
+    }
     resetSessionForNewFolder(folderName, tracks);
 
     if (!tracks.length) {
-      toast(handle ? `Треки будут сохраняться в «${folderName}».` : `В папке «${folderName}» нет аудиофайлов.`);
+      toast(!web && handle ? `Треки будут сохраняться в «${folderName}».` : `В папке «${folderName}» нет аудиофайлов.`);
     }
   }
 
@@ -2835,7 +2841,7 @@ export function createMixer() {
     window.requestAnimationFrame(tick);
   }
 
-  const updateDestination = bindDownload(addDownload);
+  const updateDestination = bindDownload?.(addDownload);
   init();
   return { stop: panicStopAll, toast };
 }

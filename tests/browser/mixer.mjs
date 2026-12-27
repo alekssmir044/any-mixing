@@ -53,7 +53,8 @@ try {
   await page.waitForTimeout(480)
   for(const key of arrows) await page.keyboard.up(key)
   assert.deepEqual(await levels(),[a,b,master])
-  for (const selector of ['#trackURL','#trackSearch']) {
+  const fields = await page.locator('#trackURL').count() ? ['#trackURL','#trackSearch'] : ['#trackSearch']
+  for (const selector of fields) {
     await page.focus(selector)
     await press('ArrowLeft')
     await press('ArrowUp')

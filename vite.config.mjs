@@ -18,10 +18,13 @@ export default defineConfig(({mode})=>({
     apply:(_,env)=>env.mode==='pages',
     transformIndexHtml(html) {
       return {
-        html:html.replace(/<!-- local-start -->[\s\S]*?<!-- end-local-start -->/,'<p>Загружаем микшер…</p>'),
+        html:html
+          .replace(/<!-- local-start -->[\s\S]*?<!-- end-local-start -->/,'<p>Загружаем микшер…</p>')
+          .replace(/<!-- local-download -->[\s\S]*?<!-- end-local-download -->/,
+            '<p id="localOnly">Загрузка трека <span>через yt-dlp</span> работает только локально.</p>'),
         tags:[{tag:'meta',attrs:{
           'http-equiv':'Content-Security-Policy',
-          content:"default-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; worker-src 'self'; media-src blob:; connect-src https: 'self'"
+          content:"default-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; worker-src 'self'; media-src blob:; connect-src 'self'"
         },injectTo:'head-prepend'}]
       }
     }
