@@ -192,7 +192,10 @@
       const eps = Math.max(1e-12, (totals[b] / frames) * 1e-3);
       const flux = new Float32Array(frames);
       let prev = Math.log(energy[0] + eps);
-      let sum = 0;
+      // Reject sustained tones before normalization amplifies codec noise.
+      // Require four distinct rises of at least ~0.2 dB in an audible band.
+      let rises = 0;
+      let lastRise = -Infinity;
       for (let f = 1; f < frames; f++) {
         const cur = Math.log(energy[f] + eps);
         let d = cur - prev;
@@ -200,12 +203,15 @@
         if (d > 0) {
           if (d > 10) d = 10;
           flux[f] = d;
-          sum += d;
+          if (d > 0.05 && (f - lastRise) * HOP >= 0.12 * sr) {
+            rises++;
+            lastRise = f;
+          }
         }
       }
       // A band that carries (almost) no energy gets muted instead of amplified.
       const share = totals[b] / loudestTotal;
-      fluxPerBand.push({ flux, active: sum > 1e-6 && share > 0.005 });
+      fluxPerBand.push({ flux, active: rises >= 4 && share > 0.005 });
     }
     return { frames, fluxPerBand };
   }

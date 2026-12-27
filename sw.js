@@ -1,6 +1,6 @@
 // The build substitutes an immutable, complete list of public files.
 const PREFIX = 'any-mixing-shell-'
-const VERSION = PREFIX + '76263844e88c57969aeb'
+const VERSION = PREFIX + 'b7edcf964d2fb9739b9a'
 const root = new URL(self.registration.scope).pathname
 const FILES = new Set(["/assets/download.worker-RcfeuDXC.js","/assets/index-CuiyjEP5.css","/assets/index-Zj2jsu9w.js","/assets/mp3-BxzrsqzD.wasm","/bpm-worker.js","/icon.svg","/index.html","/licenses/LAME-COPYING.txt","/licenses/swc-helpers.txt","/licenses/wasm-media-encoders.txt","/licenses/zip.js-zip.js.txt","/stretch-worklet.js"].map(path => root + path.slice(1)))
 
