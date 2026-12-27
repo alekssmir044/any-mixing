@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ru" translate="no">
 <head>
-  <meta http-equiv="Content-Security-Policy" content="default-src &#39;self&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;; object-src &#39;none&#39;; script-src &#39;self&#39; &#39;wasm-unsafe-eval&#39;; style-src &#39;self&#39; &#39;unsafe-inline&#39;; worker-src &#39;self&#39;; media-src blob:; connect-src https: &#39;self&#39;">
+  <meta http-equiv="Content-Security-Policy" content="default-src &#39;self&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;; object-src &#39;none&#39;; script-src &#39;self&#39;; style-src &#39;self&#39; &#39;unsafe-inline&#39;; worker-src &#39;self&#39;; media-src blob:; connect-src &#39;self&#39;">
 
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -10,8 +10,8 @@
   <meta name="robots" content="noindex,nofollow">
   <title>ANY@MIXING</title>
   <link rel="icon" href="/any-mixing/icon.svg" type="image/svg+xml">
-  <script type="module" crossorigin src="/any-mixing/assets/index-CEZGKKb5.js"></script>
-  <link rel="stylesheet" crossorigin href="/any-mixing/assets/index-UtIYlvyo.css">
+  <script type="module" crossorigin src="/any-mixing/assets/index-CNzau5bP.js"></script>
+  <link rel="stylesheet" crossorigin href="/any-mixing/assets/index-BpbNq1vb.css">
 </head>
 <body>
   <div id="startup" role="status" style="margin:12vh auto;padding:24px;max-width:460px;font:16px/1.5 system-ui,sans-serif;color:#423d66">
@@ -55,23 +55,7 @@
           </div>
         </div>
 
-        <form class="track-link" id="trackLinkForm" aria-label="Скачать трек по ссылке" aria-busy="false" novalidate>
-          <div class="link-line">
-            <input id="trackURL" name="trackURL" aria-label="Ссылка на трек" aria-describedby="linkNote" type="url" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="Ссылка на трек" maxlength="4096" enterkeyhint="go" required>
-            <button type="submit" id="linkSubmit">Скачать</button>
-            <a id="openYouTube" target="_blank" rel="noopener noreferrer" aria-label="Открыть YouTube в новой вкладке" hidden>Открыть YouTube <span aria-hidden="true">↗</span></a>
-            <button type="button" id="linkCancel" hidden>Отмена</button>
-          </div>
-          <p id="localOnly" hidden>Загрузка трека через yt-dlp работает только локально.</p>
-          <span id="linkProgress" role="status" hidden></span>
-          <p id="linkNote" role="status"></p>
-          <div class="tab-actions" id="tabActions" hidden>
-            <button type="button" id="tabStart" aria-describedby="tabHint" title="Выберите вкладку и включите передачу звука">Записать вкладку</button>
-            <span id="tabTimer" role="timer" aria-label="Длительность записи" hidden>00:00</span>
-            <button type="button" id="tabFinish" title="Завершить запись и сохранить MP3" hidden>Сохранить MP3</button>
-          </div>
-          <p id="tabHint" hidden></p>
-        </form>
+        <p id="localOnly">Загрузка трека <span>через yt-dlp</span> работает только локально.</p>
 
         <label class="search-box" for="trackSearch">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l5 5"></path></svg>
