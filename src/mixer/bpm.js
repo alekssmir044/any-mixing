@@ -34,7 +34,7 @@ async function samplesForBpm(file, playback, signal) {
 export async function analyzeBpm(file, playback, signal) {
   const { samples, sampleRate } = await samplesForBpm(file, playback, signal);
   signal.throwIfAborted();
-  const worker = new Worker('/bpm-worker.js');
+  const worker = new Worker(import.meta.env.BASE_URL + 'bpm-worker.js');
   let timer;
   let cancel;
   try {

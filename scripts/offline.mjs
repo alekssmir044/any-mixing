@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto'
 import { copyFile, mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import { resolve, relative, sep } from 'node:path'
 
-const dist = resolve('dist')
+const pages = process.argv.includes('--pages')
+const dist = resolve(pages ? '.work/pages/any-mixing' : 'dist')
 async function list(dir) {
   const results=[]
   for (const entry of await readdir(dir,{withFileTypes:true})) {
@@ -35,4 +36,5 @@ for (const path of files) {
 }
 const version = hash.digest('hex').slice(0,20)
 await writeFile(resolve(dist,'sw.js'),template.replace('__VERSION__',version).replace('__SHELL_FILES__',JSON.stringify(files)))
+if (pages) await writeFile(resolve(dist,'.nojekyll'),'')
 console.log(`Кеш приложения ${version} · ${files.length} файлов · ${(bytes/1e6).toFixed(2)} МБ`)

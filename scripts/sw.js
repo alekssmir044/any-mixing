@@ -1,7 +1,8 @@
 // The build substitutes an immutable, complete list of public files.
 const PREFIX = 'any-mixing-shell-'
 const VERSION = PREFIX + '__VERSION__'
-const FILES = new Set(__SHELL_FILES__)
+const root = new URL(self.registration.scope).pathname
+const FILES = new Set(__SHELL_FILES__.map(path => root + path.slice(1)))
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
@@ -22,8 +23,8 @@ self.addEventListener('fetch', event => {
   const request = event.request
   if (request.method !== 'GET') return
   const url = new URL(request.url)
-  if (url.origin !== self.location.origin) return
-  const key = ['/', '/mix.html'].includes(url.pathname) ? '/index.html' : url.pathname
+  if (url.origin !== self.location.origin || !url.pathname.startsWith(root)) return
+  const key = url.pathname===root || url.pathname===root+'mix.html' ? root+'index.html' : url.pathname
   if (!FILES.has(key)) return
   event.respondWith((async () => {
     const cache = await caches.open(VERSION)

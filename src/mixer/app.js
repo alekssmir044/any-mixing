@@ -1,6 +1,6 @@
 /*
  * ANY@MIXING — браузерный диско-микшер
- * Vanilla JS + Web Audio API. Загрузка по ссылке через локальный сервер.
+ * Vanilla JS + Web Audio API.
  *
  * Темп: режим 1 «Питч» — вариспид в обе стороны; режим 2 «Ключ↑» — вниз
  * вариспид, вверх WSOLA-растяжение без смены тона (stretch-worklet.js).
@@ -38,7 +38,7 @@ export function createMixer() {
     B: { down: 'ArrowDown', up: 'ArrowUp', label: '↓ ↑' },
   };
   const METER_SEGMENTS = 14;
-  const WORKLET_URL = '/stretch-worklet.js';
+  const WORKLET_URL = import.meta.env.BASE_URL + 'stretch-worklet.js';
   const CONTROL_SMOOTHING = 0.006; // 95% of a fader move in 18 ms, without a hard gain step.
   const TEMPO_MODE_PITCH = 1; // «Питч»: тон следует за темпом в обе стороны
   const TEMPO_MODE_KEY = 2; // «Ключ↑»: вниз с питчем, вверх — тон на месте

@@ -8,7 +8,7 @@ window.addEventListener('pagehide',mixer.stop)
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   const updating=!!navigator.serviceWorker.controller
-  void navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).then(registration=>{
+  void navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js',{updateViaCache:'none'}).then(registration=>{
     const update=()=>mixer.toast('Доступна новая версия. Закройте вкладки микшера и откройте его снова.')
     if (registration.waiting) update()
     registration.addEventListener('updatefound',()=>{
@@ -17,5 +17,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
         if (next.state==='installed' && updating) update()
       })
     })
-  }).catch(()=>mixer.toast('Офлайн-кеш недоступен. Не выключайте локальный сервер.'))
+  }).catch(()=>mixer.toast(import.meta.env.MODE==='pages'
+    ? 'Для следующего запуска понадобится интернет.'
+    : 'Офлайн-кеш недоступен. Не выключайте локальный сервер.'))
 }

@@ -1,5 +1,7 @@
 import { saveTrack, trackFolder } from './folder.ts'
+import { downloadDirect } from './direct.ts'
 
+const web=import.meta.env.MODE==='pages'
 const audioSuffix = /\.(mp3|flac|m4a)$/i
 function find<T extends HTMLElement=HTMLElement>(selector:string) {
   const node=document.querySelector<T>(selector)
@@ -8,6 +10,20 @@ function find<T extends HTMLElement=HTMLElement>(selector:string) {
 }
 
 const localError='Запустите ANY@MIXING.command и повторите загрузку.'
+
+async function downloadLocal(url:string,signal:AbortSignal){
+  const response=await fetch('/api/track',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({url}),signal,cache:'no-store',redirect:'error'}).catch(()=>{throw new Error(localError)})
+  if(!response.ok){
+    const body=await response.json().catch(()=>null)
+    throw new Error(body?.message||localError)
+  }
+  const key=response.headers.get('X-Track-Key')
+  const name=decodeURIComponent(response.headers.get('X-Track-Name')||'')
+  if(!key||!name||!response.headers.get('Content-Type')?.startsWith('audio/'))throw new Error(localError)
+  const blob=await response.blob()
+  return {source:new File([blob],name,{type:blob.type}),key}
+}
 
 // Probe the container without decoding a second full copy into memory.
 async function checkAudio(file:File,signal:AbortSignal) {
@@ -73,6 +89,11 @@ export function bindDownload(add:(file:File,key:string,savedHere:boolean)=>void)
   const cancel=find<HTMLButtonElement>('#linkCancel')
   const note=find('#linkNote')
   const progress=find('#linkProgress')
+  if(web){
+    input.placeholder='Ссылка на аудио'
+    input.title='Прямая HTTPS-ссылка на аудиофайл'
+    input.setAttribute('aria-label',input.title)
+  }
   let pending:AbortController|undefined
 
   let readOnly=false
@@ -129,20 +150,10 @@ export function bindDownload(add:(file:File,key:string,savedHere:boolean)=>void)
     working(true)
     input.blur()
     try{
-      const response=await fetch('/api/track',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({url}),signal,cache:'no-store',redirect:'error'}).catch(()=>{throw new Error(localError)})
-      if(!response.ok){
-        const body=await response.json().catch(()=>null)
-        throw new Error(body?.message||localError)
-      }
-      const key=response.headers.get('X-Track-Key')
-      const name=decodeURIComponent(response.headers.get('X-Track-Name')||'')
-      if(!key||!name||!response.headers.get('Content-Type')?.startsWith('audio/'))throw new Error(localError)
-      const blob=await response.blob()
-      const source=new File([blob],name,{type:blob.type})
+      const {source,key}=await (web?downloadDirect:downloadLocal)(url,signal)
       signal.throwIfAborted()
       await checkAudio(source,signal)
-      if(!audioSuffix.test(name))progress.textContent='Готовим MP3…'
+      if(!audioSuffix.test(source.name))progress.textContent='Готовим MP3…'
       const file=await prepare(source,signal)
       signal.throwIfAborted()
       progress.textContent='Сохраняем…'
