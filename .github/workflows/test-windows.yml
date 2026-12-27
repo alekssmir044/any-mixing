@@ -1,0 +1,31 @@
+name: Test portable Windows builds
+
+# Manual release checks only. No push, pull request or scheduled triggers.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (leave empty for a prebuilt test branch)'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  portable:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify the launcher, local server, yt-dlp and browser playback
+        shell: pwsh
+        env:
+          MIX_TAG: ${{ inputs.tag }}
+        run: ./tests/windows.ps1 -Tag $env:MIX_TAG
