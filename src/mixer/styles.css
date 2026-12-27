@@ -1372,7 +1372,7 @@ select:focus-visible {
 }
 
 .loaded-meta {
-  flex: 1 1 70px;
+  flex: 1 1 max-content;
   min-width: 0;
   margin-left: 2px;
   overflow: hidden;
@@ -2341,6 +2341,7 @@ button:enabled:active { transition: none }
 }
 .panic-btn { order: 1 }
 @media (min-width: 1081px) and (max-width: 1320px) {
+  .output-select { font: 600 11px/1.25 var(--font-ui); padding-inline: 3px }
   .track-index { display: none }
   .track-bpm { min-width: 31px }
   .library-head { padding-inline: 12px; gap: 6px }

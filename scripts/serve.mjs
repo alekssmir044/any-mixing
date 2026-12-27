@@ -83,12 +83,16 @@ function openApp() {
     const roots=[process.env.ProgramFiles,process.env['ProgramFiles(x86)'],process.env.LOCALAPPDATA].filter(Boolean)
     const browsers=['Google/Chrome/Application/chrome.exe','Microsoft/Edge/Application/msedge.exe']
       .flatMap(file=>roots.map(root=>join(root,file)))
-    browsers.push(join(process.env.SystemRoot,'explorer.exe'))
+    const shell=join(process.env.SystemRoot,'explorer.exe')
+    browsers.push(shell)
     function launchNext() {
       const exe=browsers.shift()
       if (!exe) return console.log(`Откройте в браузере ${entry}`)
       if (!statSync(exe,{throwIfNoEntry:false})?.isFile()) return launchNext()
-      const browser=spawn(exe,[entry],{detached:true,stdio:'ignore'})
+      // On a fresh Windows profile, Chrome otherwise opens its welcome page
+      // before showing the mixer. Pass only the URL to the system handler.
+      const args=exe===shell?[entry]:['--no-first-run',entry]
+      const browser=spawn(exe,args,{detached:true,stdio:'ignore'})
       browser.once('error',launchNext)
       browser.unref()
     }

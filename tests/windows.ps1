@@ -73,6 +73,17 @@ try {
     }
     if (!$env:BASE) { throw 'No local server address' }
     Write-Host "PASS ANY@MIXING.cmd from a different working directory at $env:BASE"
+    # Check the window the CMD itself opened before any headless tests run.
+    # A browser process alone can still be parked on its welcome screen.
+    $deadline = [DateTime]::UtcNow.AddSeconds(35)
+    do {
+        $mixerWindow = Get-Process -Name chrome,msedge -ErrorAction SilentlyContinue |
+            Where-Object { $_.MainWindowTitle -like '*ANY@MIXING*' } | Select-Object -First 1
+        if ($mixerWindow) { break }
+        Start-Sleep -Milliseconds 250
+    } while ([DateTime]::UtcNow -lt $deadline)
+    if (!$mixerWindow) { throw 'No mixer tab opened by the launcher' }
+    Write-Host "PASS automatic browser launch in $($mixerWindow.ProcessName)"
     $second = Start-Mixer 'second'
     if (!$second.WaitForExit(20000) -or $second.ExitCode -ne 0) { throw 'Repeat launch failed' }
     if (!(Select-String -Quiet -SimpleMatch -Pattern $env:BASE -LiteralPath "$test\second.log")) { throw 'Wrong second URL' }
