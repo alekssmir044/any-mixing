@@ -55,3 +55,18 @@ test('yt-dlp failures report the final error without exposing the source or cred
     assert.doesNotMatch(err.message,/example|hidden|secret|demo/)
   }
 })
+
+test('cloud distinguishes rejection of its YouTube requests from a bad track',()=>{
+  const page='WARNING: [youtube] demo: Unable to download webpage: HTTP Error 429: Too Many Requests\n'
+  const player='WARNING: [youtube] demo: Unable to download API page: HTTP Error 403: Forbidden\n'
+  const final='ERROR: [youtube] demo: Failed to extract any player response'
+  const err=extractionFailure(page+player+final,true)
+  assert.equal(err.status,503)
+  assert.equal(err.code,'youtube_page_429_player_403')
+  assert.match(err.message,/YouTube/)
+  assert.doesNotMatch(err.message,/demo/)
+  assert.equal(extractionFailure(page+final,true).code,'youtube_page_429')
+  assert.equal(extractionFailure(player+final,true).code,'youtube_player_403')
+  assert.equal(extractionFailure(page+player+final,false).status,422)
+  assert.equal(extractionFailure(page+player+'ERROR: [youtube] Private video',true).code,'restricted')
+})

@@ -18,7 +18,7 @@ const types=new Map(Object.entries({
 }))
 const malformed='Вставьте HTTPS-ссылку на один общедоступный трек.'
 export class Failure extends Error {
-  constructor(status,message){super(message);this.status=status}
+  constructor(status,message,code){super(message);this.status=status;this.code=code}
 }
 
 export function trackURL(input) {
@@ -36,10 +36,20 @@ export function trackURL(input) {
 
 // Keep errors and logs free of source URLs, temporary credentials and stderr.
 // A recoverable warning (e.g. cookies for one player) may precede the real error.
-export function extractionFailure(stderr) {
+export function extractionFailure(stderr,hostedYoutube=false) {
   const last=stderr.split(/\r?\n/).findLast(line=>/^ERROR:/i.test(line))
   const detail=last || stderr
-  const failure=(code,message)=>Object.assign(new Failure(422,message),{code})
+  const failure=(code,message)=>new Failure(422,message,code)
+  // The final player error has no HTTP status of its own. Only in this case
+  // are the preceding page and player warnings evidence of why extraction failed.
+  if(hostedYoutube && /failed to extract any player response/i.test(detail)) {
+    const pageLimited=/unable to download webpage: HTTP Error 429/i.test(stderr)
+    const playerDenied=/unable to download API page: HTTP Error 403/i.test(stderr)
+    if(pageLimited||playerDenied) {
+      const code=pageLimited ? (playerDenied?'youtube_page_429_player_403':'youtube_page_429') : 'youtube_player_403'
+      return new Failure(503,'YouTube ограничил доступ для сервера. Попробуйте позже или добавьте свой файл через «+ Файлы».',code)
+    }
+  }
   if(/confirm (?:that )?you.re not a bot|captcha challenge|confirm you are not a bot/i.test(detail))
     return failure('verification','Источник требует подтверждения, что запрос отправил человек. Можно добавить аудиофайл с устройства.')
   if(/HTTP Error 429|too many requests|content isn.t available, try again later/i.test(detail))
@@ -60,23 +70,6 @@ export function extractionFailure(stderr) {
   return failure('other','Не удалось скачать трек. Проверьте ссылку и доступность записи.')
 }
 
-// Record only known protocol stages. Verbose yt-dlp output contains private
-// URLs and tunnel credentials, so it must never leave the child process pipes.
-const stages={
-  video:/Downloading webpage/,player:/Downloading .*player API JSON/,
-  login:/playability status: LOGIN_REQUIRED/,unplayable:/playability status: UNPLAYABLE/,
-  denied:/playability status: ERROR/,verification:/not a bot|captcha challenge/i,
-  auth:/asked to sign in/i,wrong_video:/invalid player response|player responses are invalid|skipping player responses/i,
-  ejs:/Solving JS challenges/,js_failed:/challenge solving failed|javascript runtime.*not found|solver failed/i,
-  missing_token:/PO Token which was not provided/i,manifest:/Downloading m3u8/,
-  selected:/Downloading [0-9]+ format/,media:/Invoking .* downloader|\[download\] Destination/,
-  forbidden:/HTTP Error 403/i,rate_limit:/HTTP Error 429/i,
-  timeout:/timed out|timeout expired/i,network:/connection (?:reset|closed|refused)|tunnel connection failed/i,
-  no_data:/empty|did not get any data|no data blocks/i,unavailable:/not available|unavailable/i,
-  parse_error:/failed to extract|unable to extract/i,drm:/DRM protected/i,
-  runtime:/traceback|exception|memoryerror/i
-}
-
 // All arguments are fixed except the validated URL after "--", a private
 // loopback proxy and the Node binary that already runs this application.
 export async function fetchAudio(url,dir,proxy,signal,hosted=false) {
@@ -84,7 +77,9 @@ export async function fetchAudio(url,dir,proxy,signal,hosted=false) {
   signal.throwIfAborted()
   const youtube=hosted && /(^|\.)(youtube\.com|youtu\.be)$/.test(new URL(url).hostname)
   const args=[
-    ...(youtube ? ['--verbose'] : []),
+    // Pace the public YouTube player requests. Do not retry failed metadata
+    // calls in a burst on a shared host.
+    ...(youtube ? ['--sleep-requests','1','--sleep-interval','5','--extractor-retries','0'] : []),
     '--ignore-config','--no-plugin-dirs','--no-cache-dir','--no-remote-components',
     '--no-js-runtimes','--js-runtimes','node:'+process.execPath,'--proxy',proxy,
     ...(hosted ? ['--use-extractors',extractors,'--no-part','--no-continue'] : []),
@@ -111,17 +106,14 @@ export async function fetchAudio(url,dir,proxy,signal,hosted=false) {
       stdout+=chunk
       if(stdout.length>65536)stop()
     })
-    child.stderr.setEncoding('utf8').on('data',chunk=>{stderr=(stderr+chunk).slice(youtube?-65536:-4096)})
+    child.stderr.setEncoding('utf8').on('data',chunk=>{stderr=(stderr+chunk).slice(-8192)})
     child.on('error',()=>reject(new Failure(503,hosted?'Сервис yt-dlp временно недоступен.':'Проверьте файл yt-dlp/yt-dlp_macos и права на запуск.')))
     child.on('close',(code,signalName)=>{
       signal.removeEventListener('abort',stop)
       if(signal.aborted)return reject(signal.reason)
       if(code!==0||!stdout.trim()) {
-        const error=extractionFailure(stderr)
-        if(hosted) {
-          const events=youtube ? Object.keys(stages).filter(key=>stages[key].test(stderr)) : []
-          console.warn('yt-dlp failed:',error.code,code??signalName,...events)
-        }
+        const error=extractionFailure(stderr,youtube)
+        if(hosted)console.warn('yt-dlp failed:',error.code,code??signalName)
         return reject(error)
       }
       try {resolve(JSON.parse(stdout.trim()))} catch {reject(new Failure(422,'Выберите одну запись без плейлиста.'))}
