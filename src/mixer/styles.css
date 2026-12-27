@@ -2415,3 +2415,33 @@ button:enabled:active { transition: none }
 @media (max-width:520px) {
   .track-link { margin-inline:10px }
 }
+
+/* Browser tab audio uses the library's existing transport and link colors. */
+.tab-actions {
+  display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; margin-top:7px;
+  font:600 12px/1.2 var(--font-ui)
+}
+.tab-actions button, .tab-actions a {
+  display:inline-flex; align-items:center; justify-content:center; min-height:33px;
+  gap:5px; font:inherit; border-radius:7px; cursor:pointer
+}
+.tab-actions a { flex:auto; color:#235e71; text-decoration:none }
+.tab-actions a:hover { text-decoration:underline; text-underline-offset:3px }
+.tab-actions a:focus-visible { outline:2px solid var(--pine); outline-offset:2px }
+.tab-actions button {
+  flex:auto; padding:0 7px; color:#943e5c; border:1px solid var(--acid-line); background:var(--surface)
+}
+.tab-actions button:hover { background:var(--acid-soft) }
+#tabTimer { display:flex; gap:7px; align-items:center; padding:0 6px; color:var(--love-ink); font:700 14px/1 var(--font-mono) }
+#tabTimer::before, #tabStart::before, #tabFinish::before {
+  content:''; width:8px; height:8px; background:currentColor; border-radius:50%
+}
+#tabFinish { color:var(--surface); background:#943e5c; border-color:#943e5c }
+#tabFinish:hover { background:#7e324c }
+#tabFinish::before { border-radius:1px }
+#tabHint { font:500 12px/1.35 var(--font-ui); color:var(--muted); margin:4px 1px 0; text-wrap:pretty }
+#linkProgress.capture { overflow-wrap:anywhere; color:var(--text) }
+#linkProgress.capture::before { display:none }
+@media (max-width:1080px), (pointer:coarse) {
+  .tab-actions button, .tab-actions a { min-height:40px; font-size:13px }
+}

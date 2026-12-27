@@ -1,6 +1,7 @@
 import { saveTrack, trackFolder } from './folder.ts'
 import { audioBlob, audioName, downloadDirect, webURL } from './direct.ts'
 import { supportedPage } from './providers.js'
+import { recordTab, stopRecording } from './tab-capture.ts'
 
 const web=import.meta.env.MODE==='pages'
 const audioSuffix = /\.(mp3|flac|m4a)$/i
@@ -120,6 +121,28 @@ async function prepare(file:File,signal:AbortSignal) {
   }
 }
 
+
+// Open only a recognized video on YouTube. Share and tracking parameters
+// never need to be sent to a different tab or used for the recording name.
+function watchPage(value:string){
+  let target:URL
+  try {target=webURL(value)} catch {return}
+  const {hostname,pathname}=target
+  let video
+  if(hostname==='youtu.be')video=pathname.slice(1)
+  else if(['youtube.com','www.youtube.com','music.youtube.com','m.youtube.com'].includes(hostname)){
+    video=pathname==='/watch'?target.searchParams.get('v'):pathname.match(/^\/(?:shorts|embed|live)\/([\w-]{11})\/?$/)?.[1]
+  }
+  if(video && /^[\w-]{11}$/.test(video))return 'https://www.youtube.com/watch?v='+video
+}
+
+const pad=(n:number)=>String(n).padStart(2,'0')
+function recordingName(date:Date){
+  const day=date.toLocaleDateString('ru-RU',{year:'numeric',month:'2-digit',day:'2-digit'})
+  const time=[date.getHours(),date.getMinutes(),date.getSeconds()].map(pad).join('.')
+  return 'Запись '+day+' '+time+'.mp3'
+}
+
 export function bindDownload(add:(file:File,key:string,savedHere:boolean)=>void){
   const form=find<HTMLFormElement>('#trackLinkForm')
   const input=find<HTMLInputElement>('#trackURL')
@@ -134,9 +157,35 @@ export function bindDownload(add:(file:File,key:string,savedHere:boolean)=>void)
   }
   let pending:AbortController|undefined
 
+  const actions=find('#tabActions')
+  const start=find<HTMLButtonElement>('#tabStart')
+  const finish=find<HTMLButtonElement>('#tabFinish')
+  const timer=find('#tabTimer')
+  const open=find<HTMLAnchorElement>('#openYouTube')
+  const hint=find('#tabHint')
+  const canRecord=web && typeof navigator.mediaDevices?.getDisplayMedia==='function'
+    && typeof AudioWorkletNode==='function'
+  let capture:'idle'|'picking'|'recording'|'finishing'='idle'
+  function renderCapture(){
+    const recording=capture==='recording'
+    const ready=canRecord && !pending
+    const youtube=web && !pending && watchPage(input.value.trim())
+    const href=ready && youtube
+    hint.hidden=!youtube
+    hint.textContent=canRecord?'При выборе вкладки включите передачу звука.':'Для записи вкладки откройте микшер в Chrome на компьютере.'
+    actions.hidden=!ready && !recording
+    start.hidden=!ready
+    finish.hidden=timer.hidden=!recording
+    open.hidden=!href
+    if(href)open.href=href
+    else open.removeAttribute('href')
+    progress.classList.toggle('capture',capture!=='idle')
+    cancel.title=recording?'Отменить запись без сохранения':'Отменить'
+  }
+
   let readOnly=false
-  function message(text:string,warning=false){
-    const disclosure=cloudLink(input.value.trim())?'Ссылку получит сервер yt-dlp.':''
+  function message(text:string,warning=false,disclose=true){
+    const disclosure=disclose && cloudLink(input.value.trim())?'«Скачать» передаст ссылку серверу yt-dlp.':''
     const title=disclosure?disclosure+' '+text:text
     if(note.title!==title){
       if(disclosure)note.replaceChildren(disclosure,document.createElement('br'),text)
@@ -146,6 +195,7 @@ export function bindDownload(add:(file:File,key:string,savedHere:boolean)=>void)
     note.classList.toggle('warning',warning)
   }
   function destination(){
+    renderCapture()
     input.removeAttribute('aria-invalid')
     if(trackFolder)message(`В папку «${trackFolder.name}»`)
     else if(readOnly)message('В загрузки браузера · папка только для чтения')
@@ -153,9 +203,10 @@ export function bindDownload(add:(file:File,key:string,savedHere:boolean)=>void)
   }
   function working(active:boolean){
     form.setAttribute('aria-busy',String(active))
+    renderCapture()
     submit.hidden=note.hidden=active
     progress.hidden=cancel.hidden=!active
-    progress.textContent=active?'Скачиваем…':''
+    progress.textContent=active && capture==='idle'?'Скачиваем…':''
   }
   function problem(text:string){
     message(text,true)
@@ -165,13 +216,78 @@ export function bindDownload(add:(file:File,key:string,savedHere:boolean)=>void)
   function stop(){
     pending?.abort()
     pending=undefined
+    capture='idle'
     working(false)
     destination()
   }
+  async function persist(file:File,key:string,folder:FileSystemDirectoryHandle|undefined,signal:AbortSignal,url:string){
+    signal.throwIfAborted()
+    progress.textContent='Сохраняем…'
+    const result=await saveTrack(file,folder,signal)
+    signal.throwIfAborted()
+    add(result.file,key,result.saved && folder===trackFolder)
+    if(input.value.trim()===url)input.value=''
+    destination()
+    if(folder && !result.saved)message('Запись в папку недоступна. Проверьте загрузки браузера.',true)
+    else if(folder && folder!==trackFolder)message('Сохранено в «'+folder.name+'»')
+    else if(capture!=='idle' && !input.value.trim())message(folder?'MP3 сохранён в «'+folder.name+'»':'MP3 отправлен в загрузки браузера')
+  }
+
+  finish.addEventListener('click',()=>{
+    if(capture!=='recording')return
+    capture='finishing'
+    renderCapture()
+    progress.textContent='Завершаем запись…'
+    stopRecording()
+  })
+  start.addEventListener('click',async ()=>{
+    if(pending||!canRecord)return
+    const folder=trackFolder
+    const link=input.value.trim()
+    const controller=new AbortController()
+    const {signal}=controller
+    pending=controller
+    capture='picking'
+    input.removeAttribute('aria-invalid')
+    working(true)
+    progress.textContent='Выберите вкладку и включите передачу звука.'
+    let started=new Date()
+    try {
+      const mp3=await recordTab(signal,()=>{
+        if(signal.aborted)return
+        started=new Date()
+        capture='recording'
+        timer.textContent='00:00'
+        progress.textContent='Идёт запись · '+(folder?'в «'+folder.name+'»':'в загрузки браузера')
+        renderCapture()
+      },seconds=>{
+        if(!signal.aborted)timer.textContent=pad(Math.floor(seconds/60))+':'+pad(Math.floor(seconds%60))
+      })
+      signal.throwIfAborted()
+      capture='finishing'
+      renderCapture()
+      const file=new File([mp3],recordingName(started),{type:'audio/mpeg'})
+      await persist(file,'tab-'+crypto.randomUUID(),folder,signal,watchPage(link)?link:'')
+    } catch (error) {
+      if(signal.aborted)return
+      const text=error instanceof Error && !(error instanceof DOMException) ? error.message :
+        'Не удалось записать звук. Выберите вкладку со звуком в Chrome на компьютере.'
+      message(text,true,false)
+    } finally {
+      if(pending===controller){
+        pending=undefined
+        capture='idle'
+        working(false)
+        if(document.activeElement===document.body)start.focus({preventScroll:true})
+      }
+    }
+  })
+
   cancel.addEventListener('click',stop)
   form.addEventListener('keydown',e=>{
     if(e.key==='Escape'){
       e.preventDefault()
+      if(capture!=='idle')return
       if(!pending)input.value=''
       stop()
       input.blur()
@@ -204,15 +320,7 @@ export function bindDownload(add:(file:File,key:string,savedHere:boolean)=>void)
       await checkAudio(source,signal)
       if(!audioSuffix.test(source.name))progress.textContent='Готовим MP3…'
       const file=await prepare(source,signal)
-      signal.throwIfAborted()
-      progress.textContent='Сохраняем…'
-      const result=await saveTrack(file,folder,signal)
-      signal.throwIfAborted()
-      add(result.file,key,result.saved && folder===trackFolder)
-      if(input.value.trim()===url)input.value=''
-      destination()
-      if(folder && !result.saved)message('Запись в папку недоступна. Проверьте загрузки браузера.',true)
-      else if(folder && folder!==trackFolder)message(`Сохранено в «${folder.name}»`)
+      await persist(file,key,folder,signal,url)
     } catch (error) {
       if(!signal.aborted) {
         const text=error instanceof Error && !(error instanceof DOMException) ? error.message : 'Не удалось прочитать звук. Попробуйте другую запись.'

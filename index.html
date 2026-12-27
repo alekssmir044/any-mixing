@@ -56,12 +56,19 @@
 
         <form class="track-link" id="trackLinkForm" aria-label="Скачать трек по ссылке" aria-busy="false" novalidate>
           <div class="link-line">
-            <input id="trackURL" aria-label="Ссылка на трек" aria-describedby="linkNote" type="url" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="Ссылка на трек" maxlength="4096" enterkeyhint="go" required>
+            <input id="trackURL" name="trackURL" aria-label="Ссылка на трек" aria-describedby="linkNote" type="url" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="Ссылка на трек" maxlength="4096" enterkeyhint="go" required>
             <button type="submit" id="linkSubmit">Скачать</button>
             <button type="button" id="linkCancel" hidden>Отмена</button>
           </div>
           <span id="linkProgress" role="status" hidden></span>
           <p id="linkNote" role="status"></p>
+          <div class="tab-actions" id="tabActions" hidden>
+            <a id="openYouTube" target="_blank" rel="noopener noreferrer" aria-label="Открыть YouTube в новой вкладке" hidden>Открыть YouTube <span aria-hidden="true">↗</span></a>
+            <button type="button" id="tabStart" aria-describedby="tabHint" title="Выберите вкладку и включите передачу звука">Записать вкладку</button>
+            <span id="tabTimer" role="timer" aria-label="Длительность записи" hidden>00:00</span>
+            <button type="button" id="tabFinish" title="Завершить запись и сохранить MP3" hidden>Сохранить MP3</button>
+          </div>
+          <p id="tabHint" hidden></p>
         </form>
 
         <label class="search-box" for="trackSearch">
