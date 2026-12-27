@@ -32,9 +32,15 @@ try {
   }
   const cases=[
     ['01-left',96],['02-right',144],['03-library',120],
-    ['04-short',null],['05-broken',null],['06-after',128]
+    ['04-short',null],['05-broken',null],['06-after',128],['07-tone',null]
   ]
   for(const [name,bpm] of cases) {
+    if(name==='07-tone') {
+      const tone=clicks(120,10)
+      for(let i=0;i<220500;i++)tone.writeInt16LE(Math.round(10000*Math.sin(i*2*Math.PI*440/22050)),44+2*i)
+      await writeFile(join(folder,name+'.wav'),tone)
+      continue
+    }
     const data=bpm ? clicks(bpm) : name==='04-short' ? clicks(120,2) : Buffer.from('not a wave')
     await writeFile(join(folder,name+'.wav'),data)
   }
@@ -69,7 +75,7 @@ try {
   await page.waitForFunction(()=>document.querySelectorAll('.track-bpm[data-status="done"]').length===4)
   const row=page.locator('.track-row').filter({hasText:'03-library'})
   assert.equal(await row.locator('.track-bpm').innerText(),'120')
-  assert.equal(await page.locator('.track-bpm[data-status="none"]').count(),2)
+  assert.equal(await page.locator('.track-bpm[data-status="none"]').count(),3)
 
   // A new local file must be analyzed while both playing decks remain intact.
   await page.click('#dropBtn')

@@ -11,9 +11,11 @@ for(const [mime,ext] of Object.entries({
   'audio/x-wav':'wav','audio/wave':'wav','application/ogg':'ogg'
 }))extensions.set(mime,ext)
 
-function audioName(url:URL,type:string){
-  let name=url.pathname.split('/').pop()||''
-  try {name=decodeURIComponent(name)} catch {name=''}
+function basename(url:URL){
+  try {return decodeURIComponent(url.pathname.split('/').pop()||'')} catch {return ''}
+}
+
+export function audioName(name:string,type:string){
   const suffix=name.match(/\.([a-z0-9]+)$/i)?.[1]?.toLowerCase()
   const ext=!type||type==='application/octet-stream' ? suffix : extensions.get(type)
   if(!ext||!formats.has(ext))throw new Error(directLink+' Страницы сайтов не поддерживаются.')
@@ -29,37 +31,53 @@ async function trackKey(url:URL) {
   return Array.from(new Uint8Array(hash,0,16),byte=>byte.toString(16).padStart(2,'0')).join('')
 }
 
-export async function downloadDirect(value:string,signal:AbortSignal){
+// Content-Length may be missing or describe compressed bytes. Enforce the
+// limit while reading both direct responses and the yt-dlp service.
+export async function audioBlob(response:Response){
+  if(Number(response.headers.get('Content-Length'))>limit)throw new Error(tooLarge)
+  if(!response.body)throw new Error('В ответе нет аудиофайла.')
+  let bytes=0
+  const stream=response.body.pipeThrough(new TransformStream({
+    transform(chunk,writer){
+      bytes+=chunk.byteLength
+      if(bytes>limit)throw new Error(tooLarge)
+      writer.enqueue(chunk)
+    }
+  }))
+  try {return await new Response(stream).blob()}
+  catch(error){
+    if(bytes>limit)throw new Error(tooLarge)
+    throw error
+  }
+}
+
+export function webURL(value:string){
+  if(value.length>4096||/[\s\\\x00-\x1f]/.test(value))throw new Error(directLink)
   const url=new URL(value)
   if(url.protocol!=='https:'||url.port||url.username||url.password||!/[.][a-z][a-z0-9-]+$/i.test(url.hostname)
     ||/\.(?:local|localhost|home|internal|lan)$/i.test(url.hostname))throw new Error(directLink)
   url.hash=''
+  return url
+}
+
+export async function downloadDirect(value:string,signal:AbortSignal){
+  const url=webURL(value)
   const controller=new AbortController()
   const stop=()=>controller.abort()
   const timer=window.setTimeout(stop,180000)
   signal.addEventListener('abort',stop,{once:true})
-  let bytes=0
   try {
+    signal.throwIfAborted()
     const response=await fetch(url,{mode:'cors',credentials:'omit',cache:'no-store',
       referrerPolicy:'no-referrer',signal:controller.signal})
     if(!response.ok||!response.body)throw new Error('Файл недоступен. Проверьте ссылку.')
-    if(Number(response.headers.get('Content-Length'))>limit)throw new Error(tooLarge)
     const type=response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase()||''
-    const file=audioName(url,type)
-    // Content-Length may be missing or describe compressed bytes.
-    const stream=response.body.pipeThrough(new TransformStream({
-      transform(chunk,writer){
-        bytes+=chunk.byteLength
-        if(bytes>limit)throw new Error(tooLarge)
-        writer.enqueue(chunk)
-      }
-    }))
-    const blob=await new Response(stream).blob()
+    const file=audioName(basename(url),type)
+    const blob=await audioBlob(response)
     return {source:new File([blob],file.name,{type:file.type}),key:await trackKey(url)}
   } catch(error) {
     signal.throwIfAborted()
     if(controller.signal.aborted)throw new Error('Источник слишком долго не отвечает.')
-    if(bytes>limit)throw new Error(tooLarge)
     if(error instanceof TypeError)
       throw new Error('Сайт недоступен или запрещает загрузку в браузере. Попробуйте «+ Файлы».')
     throw error

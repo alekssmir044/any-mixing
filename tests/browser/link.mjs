@@ -4,6 +4,8 @@ import assert from 'node:assert/strict'
 import {readFile,mkdtemp,copyFile,rm} from 'node:fs/promises'
 import {join} from 'node:path'
 import {launch,base,out} from './chrome.mjs'
+import {clicks} from './clicks.mjs'
+import {createMp3Encoder} from 'wasm-media-encoders'
 
 const {page,finish,snapshot}=await launch('link',{allowTrackImport:true})
 let failed=true
@@ -17,7 +19,13 @@ try {
     assert(await page.locator('#trackLinkForm').isVisible())
     assert(await input.isVisible() && await input.isEditable())
   }
-  const bytes=await readFile('qa/stereo-48000.mp3')
+  // The stereo QA samples are steady tones, so use a real pulse train to
+  // check BPM on a downloaded MP3 separately from the two playing decks.
+  const pcm=clicks(120,12).subarray(44)
+  const samples=Float32Array.from(new Int16Array(pcm.buffer,pcm.byteOffset,pcm.length/2),x=>x/32768)
+  const encoder=await createMp3Encoder()
+  encoder.configure({sampleRate:22050,channels:1,bitrate:96})
+  const bytes=Buffer.concat([encoder.encode([samples]).slice(),encoder.finalize().slice()])
   const name='Проверка ссылки.mp3'
   const url='https://audio.example.invalid/fixture.mp3'
   let calls=0,hold
@@ -74,7 +82,7 @@ try {
     assert.deepEqual(await readFile(await result.path()),bytes)
     await page.waitForFunction(()=>window.__ANY_MIX__.getState().tracks[0]?.bpmStatus==='done')
     const after=await state()
-    assert(Number.isFinite(after.tracks[0].bpm))
+    assert(Math.abs(after.tracks[0].bpm-120)<1)
     assert.equal(after.tracks.length,3)
     assert.equal(after.tracks[0].name,'Проверка ссылки')
     for (const key of ['A','B']){
