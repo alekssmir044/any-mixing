@@ -9,7 +9,7 @@ const origin=new URL(base).origin
 const provider='https://www.youtube.com'
 const link=provider+'/watch?v=zzzzzzzzzzz'
 const signed=provider+'/audio?X-Amz-Signature=test'
-const {ctx,page,finish,snapshot}=await launch('cloud',{mockTrackApi:api,fixtureOrigin:provider})
+const {ctx,page,finish,snapshot}=await launch('cloud',{trackApi:api,fixtureOrigin:provider})
 const input=page.locator('#trackURL')
 const state=()=>page.evaluate(()=>window.__ANY_MIX__.getState())
 const headers={
