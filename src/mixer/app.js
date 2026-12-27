@@ -8,6 +8,7 @@
  */
 import { folderAudio, setTrackFolder, trackFolder } from './folder.ts';
 import { analyzeBpm } from './bpm.js';
+import { assetURL } from '../asset.ts';
 
 // Only the Mac build needs the local importer and its MP3 encoder.
 const web = import.meta.env.MODE === 'pages';
@@ -41,7 +42,7 @@ export function createMixer() {
     B: { down: 'ArrowDown', up: 'ArrowUp', label: '↓ ↑' },
   };
   const METER_SEGMENTS = 14;
-  const WORKLET_URL = import.meta.env.BASE_URL + 'stretch-worklet.js';
+  const WORKLET_URL = assetURL('stretch-worklet.js');
   const CONTROL_SMOOTHING = 0.006; // 95% of a fader move in 18 ms, without a hard gain step.
   const TEMPO_MODE_PITCH = 1; // «Питч»: тон следует за темпом в обе стороны
   const TEMPO_MODE_KEY = 2; // «Ключ↑»: вниз с питчем, вверх — тон на месте

@@ -21,7 +21,9 @@ try {
   assert.equal(await page.locator('#startup').count(),0)
   await checkLibrary()
   await page.waitForFunction(()=>navigator.serviceWorker.controller,null,{timeout:85000})
-  assert.equal(await page.evaluate(()=>navigator.serviceWorker.controller.scriptURL),new URL('sw.js',base).href)
+  const version=await page.getAttribute('html','data-version')
+  assert.match(version,/^[a-f0-9]{20}$/)
+  assert.equal(await page.evaluate(()=>navigator.serviceWorker.controller.scriptURL),new URL('sw.js?v='+version,base).href)
   const paths=await page.evaluate(async()=>{
     const app=(await caches.keys()).find(k=>k.startsWith('any-mixing-shell-'))
     return (await (await caches.open(app)).keys()).map(r=>new URL(r.url).pathname)

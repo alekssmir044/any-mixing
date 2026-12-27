@@ -1,3 +1,5 @@
+import { assetURL } from '../asset.ts';
+
 // The estimator works at 11,025 Hz. Only the decks need playback-quality
 // buffers. Decode other files at the estimator's rate and discard the PCM.
 let decoder;
@@ -34,7 +36,7 @@ async function samplesForBpm(file, playback, signal) {
 export async function analyzeBpm(file, playback, signal) {
   const { samples, sampleRate } = await samplesForBpm(file, playback, signal);
   signal.throwIfAborted();
-  const worker = new Worker(import.meta.env.BASE_URL + 'bpm-worker.js');
+  const worker = new Worker(assetURL('bpm-worker.js'));
   let timer;
   let cancel;
   try {
