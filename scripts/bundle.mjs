@@ -12,7 +12,7 @@ const downloaderHash='1f5896e8d8f6a29c97ce1b9831923284cbe852d086a52b9d7286065e5b
 const files=['.gitignore','.npmrc','index.html','package.json','package-lock.json','tsconfig.json','vite.config.mjs',
   downloader,'yt-dlp/COPYING','yt-dlp/LICENSE','yt-dlp/THIRD_PARTY_LICENSES.txt','yt-dlp/README.md',
   'README.md','QA.md','ANY@MIXING.command']
-const allowed=new Set('.html .js .mjs .ts .css .json .txt .svg .woff2 .md .wasm .py .png'.split(' '))
+const allowed=new Set('.html .js .mjs .ts .css .json .txt .svg .woff2 .md .wasm .py .ps1 .png'.split(' '))
 async function list(dir) {
   for(const entry of await readdir(dir,{withFileTypes:true})) {
     if(entry.name.startsWith('.') || entry.name==='__pycache__')continue

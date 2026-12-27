@@ -1,7 +1,7 @@
 {
   "name": "any-mixing",
   "private": true,
-  "version": "1.0.1",
+  "version": "1.1.0",
   "type": "module",
   "engines": {
     "node": "^22.18 || >=24"
@@ -14,6 +14,7 @@
     "build:pages": "npm run typecheck && vite build --mode pages && node scripts/offline.mjs --pages",
     "start": "node scripts/serve.mjs",
     "bundle": "npm run build && node scripts/bundle.mjs",
+    "bundle:windows": "npm run build && python3 scripts/windows.py",
     "preview": "node scripts/serve.mjs"
   },
   "dependencies": {

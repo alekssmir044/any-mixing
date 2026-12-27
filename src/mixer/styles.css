@@ -162,7 +162,6 @@ a, button, select { touch-action: manipulation; -webkit-tap-highlight-color: tra
 
 body {
   margin: 0;
-  min-width: 320px;
   min-height: 100%;
   color: var(--text);
   font-family: var(--font-ui);
@@ -2285,11 +2284,19 @@ select:focus-visible {
 button:enabled:active { transition: none }
 @media (min-width: 1081px) and (max-height: 730px) {
   body { overflow-y: auto }
-  .app { min-height: 704px }
+  .app { min-height: 554px }
   .transport { gap: 9px }
   .transport-top { padding-bottom: 6px }
   .live-deck { font-size: 36px }
   .wave-stage { height: clamp(94px, 17vh, 132px) }
+}
+/* Leave the stop button and deck controls in view on scaled laptop displays. */
+@media (min-width: 1081px) and (max-height: 660px) {
+  :root { --topbar-h: 46px }
+  .workspace { padding-block: 8px }
+  .deck, .transport { padding-block: 10px; gap: 8px }
+  .wave-stage { height: clamp(86px, 16vh, 104px) }
+  .transport-outputs, .transport-master { padding-top: 6px }
 }
 @media (max-width: 1080px) {
   .library:has(.library-empty:not([hidden])) { max-height: none }

@@ -18,3 +18,5 @@ samples/
 *.[wW][aA][vV]
 *.aif*
 release/
+/runtime/
+/yt-dlp/*.exe

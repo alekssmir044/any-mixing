@@ -43,7 +43,7 @@ function candidate(name:string,index:number) {
     if(utf8.encode((stem+char).normalize('NFD')).length>224)break
     stem+=char
   }
-  return (stem.trim()||'Трек')+(index>1?' ('+index+')':'')+ext
+  return (stem.replace(/[. ]+$/,'')||'Трек')+(index>1?' ('+index+')':'')+ext
 }
 
 async function identical(existing:File,file:File,signal:AbortSignal) {

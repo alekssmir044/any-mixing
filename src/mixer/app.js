@@ -10,7 +10,7 @@ import { folderAudio, setTrackFolder, trackFolder } from './folder.ts';
 import { analyzeBpm } from './bpm.js';
 import { assetURL } from '../asset.ts';
 
-// Only the Mac build needs the local importer and its MP3 encoder.
+// Only local builds need the importer and its MP3 encoder.
 const web = import.meta.env.MODE === 'pages';
 const bindDownload = web ? null : (await import('./download.ts')).bindDownload;
 

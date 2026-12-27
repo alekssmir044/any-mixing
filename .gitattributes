@@ -1,0 +1,2 @@
+*.cmd text eol=crlf
+yt-dlp/yt-dlp_macos binary

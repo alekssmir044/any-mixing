@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {once} from 'node:events'
 import {createServer} from 'node:http'
 import {mkdir,mkdtemp,readdir,readFile,rm} from 'node:fs/promises'
-import {extname,join,resolve} from 'node:path'
+import {extname,join,relative,resolve,sep} from 'node:path'
 import {clicks} from './clicks.mjs'
 
 const root=resolve('.work/pages/any-mixing')
@@ -12,7 +12,7 @@ const first=new Map()
 for(const file of await readdir(root,{recursive:true,withFileTypes:true})){
   if(!file.isFile())continue
   const path=join(file.parentPath,file.name)
-  first.set(path.slice(root.length+1),await readFile(path))
+  first.set(relative(root,path).split(sep).join('/'),await readFile(path))
 }
 const html=first.get('index.html').toString()
 const version=html.match(/data-version="([a-f0-9]{20})"/)?.[1]

@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { mkdtemp, mkdir, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { join,resolve } from 'node:path'
+import { join,resolve,sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 const builtin = join(homedir(),'.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs')
@@ -12,7 +12,7 @@ export const out=resolve('test-output')
 export async function launch(label,{allowTrackImport=false}={}) {
   await mkdir(join(out,'visual'),{recursive:true})
   const profile=process.env.PROFILE || await mkdtemp(join(out,'chrome-'))
-  if (![out,resolve('.work')].some(root=>resolve(profile).startsWith(root+'/'))) throw Error('Disposable test profiles only')
+  if (![out,resolve('.work')].some(root=>resolve(profile).startsWith(root+sep))) throw Error('Disposable test profiles only')
   const ctx=await chromium.launchPersistentContext(profile,{
     channel:'chrome',headless:true,args:['--disable-background-networking','--enable-precise-memory-info'],
     viewport:{width:Number(process.env.WIDTH)||1440,height:900},locale:'ru-RU',acceptDownloads:true
@@ -43,7 +43,7 @@ export async function launch(label,{allowTrackImport=false}={}) {
     await page.evaluate(()=>document.fonts.ready)
     await page.waitForTimeout(140)
     await page.screenshot({path:join(out,'visual',label+'-'+id+'.png'),fullPage})
-    const [viewport,actual]=await page.evaluate(()=>[innerWidth,document.documentElement.scrollWidth])
+    const [viewport,actual]=await page.evaluate(()=>[document.documentElement.clientWidth,document.documentElement.scrollWidth])
     assert.equal(viewport,actual,'Horizontal overflow')
   }
   async function finish(failed) {

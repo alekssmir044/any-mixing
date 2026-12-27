@@ -17,9 +17,12 @@
 @keyframes track-wait { to { transform:rotate(360deg) } }
 #linkNote {
   font:500 12px/1.3 var(--font-ui); color:var(--muted); margin:5px 1px 0;
-  white-space:nowrap; overflow:hidden; text-overflow:ellipsis
+  overflow-wrap:anywhere
 }
-#linkNote.warning { color:var(--love-ink); white-space:normal; overflow-wrap:anywhere }
+#linkNote:not(.warning) {
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden
+}
+#linkNote.warning { color:var(--love-ink) }
 @media (min-width:521px) and (max-width:1080px) {
   .track-link { margin-inline:16px }
 }

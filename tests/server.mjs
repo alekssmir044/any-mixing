@@ -15,7 +15,7 @@ assert.equal(index.headers.get('x-any-mixing'),'local-v1')
 assert.equal(index.headers.get('cache-control'),'no-store')
 assert.match(index.headers.get('permissions-policy'),/microphone=\(self\)/)
 for (const [k,v] of Object.entries(headers)) assert.equal(index.headers.get(k),v)
-const publicFiles=await readdir('dist',{recursive:true})
+const publicFiles=(await readdir('dist',{recursive:true})).map(file=>file.replaceAll('\\','/'))
 const served=[]
 for(const path of publicFiles.sort()) {
   const item=await stat('dist/'+path)
@@ -36,7 +36,7 @@ const sw=await (await query('/sw.js')).text()
 assert.match(sw,/any-mixing-shell-/)
 assert.ok(!sw.includes('__VERSION__') && !sw.includes('__SHELL_FILES__'))
 for (const path of served.filter(f=>f!=='sw.js')) assert.ok(sw.includes('"/'+path+'"'))
-for(const path of ['/yt-dlp/yt-dlp_macos','/yt-dlp/README.md','/scripts/serve.mjs','/src/main.ts','/qa/mono-short.mp3','/samples/song.mp3','/samples/voice.m4a',
+for(const path of ['/yt-dlp/yt-dlp_macos','/yt-dlp/yt-dlp.exe','/runtime/node.exe','/ANY@MIXING.cmd','/yt-dlp/README.md','/scripts/serve.mjs','/src/main.ts','/qa/mono-short.mp3','/samples/song.mp3','/samples/voice.m4a',
     '/.work/phrase.flac','/test-output/mixer.zip','/package-lock.json']) {
   assert.equal((await query(path)).status,404,path)
 }

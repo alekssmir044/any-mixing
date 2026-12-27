@@ -18,7 +18,9 @@ export function audioName(name:string,type:string){
   const title=Array.from(name.normalize('NFC').replace(/\.[a-z0-9]+$/i,'')
     .replace(/[\p{Cc}\p{Cf}<>:"/\\|?*]/gu,' ').replace(/\s+/g,' ')
     .replace(/^[. ]+|[. ]+$/g,'')).slice(0,100).join('') || 'Трек'
-  return {name:title+'.'+ext,type:formats.get(ext)!}
+  // Windows reserves device names even with an extension or a second dot.
+  const reserved=/^(?:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[1-9¹²³]) *(?:\.|$)/i.test(title)
+  return {name:(reserved?'_'+title:title)+'.'+ext,type:formats.get(ext)!}
 }
 
 // Enforce the limit even when Content-Length is missing or describes compressed bytes.

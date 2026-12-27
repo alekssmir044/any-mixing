@@ -1,4 +1,4 @@
-import {spawn} from 'node:child_process'
+import {execFile,spawn} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import {createReadStream} from 'node:fs'
 import {lstat,mkdtemp,rm} from 'node:fs/promises'
@@ -8,7 +8,30 @@ import {pipeline} from 'node:stream/promises'
 import {fileURLToPath} from 'node:url'
 import {openTunnel,publicHost} from './public-tunnel.mjs'
 
-const macBinary=fileURLToPath(new URL('../yt-dlp/yt-dlp_macos',import.meta.url))
+const windows=process.platform==='win32'
+const executable=windows?'yt-dlp.exe':'yt-dlp_macos'
+const binary=fileURLToPath(new URL('../yt-dlp/'+executable,import.meta.url))
+function environment(dir) {
+  if(!windows)return {PATH:'/usr/bin:/bin',HOME:dir,TMPDIR:dir,LANG:'en_US.UTF-8'}
+  const root=process.env.SystemRoot
+  return {
+    SystemRoot:root,WINDIR:root,PATH:join(root,'System32'),
+    TEMP:dir,TMP:dir,HOME:dir,USERPROFILE:dir,APPDATA:dir,LOCALAPPDATA:dir,PYTHONUTF8:'1'
+  }
+}
+
+function stopDownloader(child) {
+  if(!child.pid||child.exitCode!==null||child.signalCode!==null)return
+  // The standalone launcher can start a Python child and a JS runtime.
+  if(windows) {
+    const kill=join(process.env.SystemRoot,'System32','taskkill.exe')
+    execFile(kill,['/PID',String(child.pid),'/T','/F'],{windowsHide:true,timeout:5000},error=>{
+      if(error && child.exitCode===null && child.signalCode===null)child.kill()
+    })
+  } else {
+    try {process.kill(-child.pid,'SIGKILL')} catch { /* already stopped */ }
+  }
+}
 const limit=120*1024*1024
 const types=new Map(Object.entries({
   mp3:'audio/mpeg',m4a:'audio/mp4',flac:'audio/flac',webm:'audio/webm',
@@ -68,20 +91,20 @@ async function fetchAudio(url,dir,proxy,signal) {
     '--no-playlist','--playlist-items','1','--no-progress','--no-simulate',
     '--socket-timeout','20','--retries','2','--fragment-retries','2',
     '--max-filesize',String(limit),'--match-filter','!is_live & !is_upcoming & duration <=? 3600',
-    '--fixup','never','--hls-prefer-native','--no-colors',
+    '--fixup','never','--hls-prefer-native','--no-colors','--encoding','utf-8',
     '-f','ba[ext=m4a]/ba[ext=mp3]/ba[ext=flac]/ba/b[ext=mp3]/b[ext=m4a]/b[ext=flac]/b[ext=wav]/b[ext=ogg]',
     '--print','after_move:%(.{title,ext,id,extractor_key})j','-o','source.%(ext)s','--',url
   ]
   const output=await new Promise((resolve,reject)=>{
-    const child=spawn(macBinary,args,{
-      cwd:dir,detached:true,stdio:['ignore','pipe','pipe'],
-      env:{PATH:'/usr/bin:/bin',HOME:dir,TMPDIR:dir,LANG:'en_US.UTF-8'}
+    const child=spawn(binary,args,{
+      cwd:dir,detached:!windows,windowsHide:true,stdio:['ignore','pipe','pipe'],
+      env:environment(dir)
     })
-    let stdout='',stderr=''
+    let stdout='',stderr='',stopping=false
     const stop=()=>{
-      // The standalone launcher, its Python child and any JS runtime
-      // belong to this private process group.
-      if(child.pid)try {process.kill(-child.pid,'SIGKILL')} catch { /* already stopped */ }
+      if(stopping)return
+      stopping=true
+      stopDownloader(child)
     }
     signal.addEventListener('abort',stop,{once:true})
     child.stdout.setEncoding('utf8').on('data',chunk=>{
@@ -89,7 +112,7 @@ async function fetchAudio(url,dir,proxy,signal) {
       if(stdout.length>65536)stop()
     })
     child.stderr.setEncoding('utf8').on('data',chunk=>{stderr=(stderr+chunk).slice(-8192)})
-    child.on('error',()=>reject(new Failure(503,'Проверьте файл yt-dlp/yt-dlp_macos и права на запуск.')))
+    child.on('error',()=>reject(new Failure(503,'Проверьте файл yt-dlp/'+executable+' и права на запуск.')))
     child.on('close',code=>{
       signal.removeEventListener('abort',stop)
       if(signal.aborted)return reject(signal.reason)
@@ -142,7 +165,7 @@ export async function download(req,res,origin) {
     const url=trackURL(body?.url)
     ctrl.signal.throwIfAborted()
     if(busy)throw new Failure(409,'Сервис занят. Повторите через несколько секунд.')
-    if(process.platform!=='darwin')throw new Failure(503,'Загрузка по ссылке в этой сборке доступна на Mac.')
+    if(!windows && process.platform!=='darwin')throw new Failure(503,'Загрузка по ссылке доступна в сборках для Windows и macOS.')
     locked=busy=true
     dir=await mkdtemp(join(tmpdir(),'any-mixing-'))
     proxy=await openTunnel()
@@ -158,7 +181,7 @@ export async function download(req,res,origin) {
   } finally {
     clearTimeout(timeout)
     proxy?.close()
-    if(dir)await rm(dir,{recursive:true,force:true}).catch(()=>{})
+    if(dir)await rm(dir,{recursive:true,force:true,maxRetries:5,retryDelay:120}).catch(()=>{})
     if(locked)busy=false
   }
 }

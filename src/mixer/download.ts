@@ -9,7 +9,7 @@ function find<T extends HTMLElement=HTMLElement>(selector:string) {
   return node
 }
 
-const localError='Запустите ANY@MIXING.command и повторите загрузку.'
+const localError='Запустите микшер из распакованной папки приложения и повторите загрузку.'
 
 async function downloadLocal(url:string,signal:AbortSignal){
   const controller=new AbortController()
@@ -124,7 +124,7 @@ export function bindDownload(add:(file:File,key:string,savedHere:boolean)=>void)
   function destination(){
     input.removeAttribute('aria-invalid')
     if(trackFolder)message(`В папку «${trackFolder.name}»`)
-    else if(readOnly)message('В загрузки браузера · папка только для чтения')
+    else if(readOnly)message('В загрузки · папка только для чтения')
     else message('В загрузки браузера')
   }
   function working(active:boolean){

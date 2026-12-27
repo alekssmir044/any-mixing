@@ -1,13 +1,17 @@
 # yt-dlp для ANY@MIXING
 
-Здесь находится неизменённая [автономная сборка для macOS 2026.12.12](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.12.12) для Apple Silicon и Intel. В неё входят Python, модули yt-dlp и yt-dlp-ejs. Приложение использует только файл `yt-dlp_macos` из этой папки и уже запущенный Node.js. Установка yt-dlp, Python и FFmpeg в систему не требуется.
+В архиве микшера находится неизменённая [автономная сборка yt-dlp 2026.12.12](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.12.12) для выбранной платформы. На Mac используется `yt-dlp_macos`. В обоих архивах Windows файл называется `yt-dlp.exe`, внутри находится версия для соответствующего процессора. В систему устанавливать yt-dlp, Python или FFmpeg не требуется.
 
-SHA-256 файла `yt-dlp_macos` по [ведомости разработчиков](https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/SHA2-256SUMS)
+Контрольные суммы SHA-256 по [ведомости разработчиков](https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/SHA2-256SUMS)
 
 ```
-1f5896e8d8f6a29c97ce1b9831923284cbe852d086a52b9d7286065e5bbed619
+1f5896e8d8f6a29c97ce1b9831923284cbe852d086a52b9d7286065e5bbed619  yt-dlp_macos
+4ecf269cf8d492df9a1e5c8b52658a2b531bb18cb7739045229707fa3d8c76b6  yt-dlp.exe
+3d672ebda85418e572033f6239c9f93f1c93b0db4f85460a84e62333e3e2a229  yt-dlp_arm64.exe
 ```
 
 [Исходный код и сборка](https://github.com/yt-dlp/yt-dlp/tree/2026.12.12) · [лицензия yt-dlp](LICENSE) · [GNU GPL v3 для комплектной сборки](COPYING) · [лицензии и сведения об исходниках зависимостей](THIRD_PARTY_LICENSES.txt).
+
+В Windows для запуска микшера и выполнения JavaScript используется входящий в архив [Node.js 26.15.1](https://nodejs.org/dist/v26.15.1/). Лицензия находится в `runtime/LICENSE`. На Mac используется Node.js, которым запущен микшер.
 
 Системные конфиги, плагины, cookies и автообновление отключены. Обновляя комплект, сверьте хеш нового файла с официальной ведомостью, обновите лицензии, версию и контрольную сумму в проверках сборки. Не храните здесь треки или учётные данные.

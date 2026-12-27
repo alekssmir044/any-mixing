@@ -1,0 +1,17 @@
+{
+  "node": "26.15.1",
+  "ytDlp": "2026.12.12",
+  "licenseHash": "3beb78cf1cf99561e707dca09955f16a08daa91fa38a4f13860dd04311f75042",
+  "x64": {
+    "nodeZipHash": "d2547f11d5f9b9d227c73ae32ce7c47ea9acfdf1fe77421268909c5e0c37de1e",
+    "nodeHash": "b1ace379282a421fdd144e7b4b6870bec23daba268f8919e3405b307d7c5500e",
+    "ytFile": "yt-dlp.exe",
+    "ytHash": "4ecf269cf8d492df9a1e5c8b52658a2b531bb18cb7739045229707fa3d8c76b6"
+  },
+  "arm64": {
+    "nodeZipHash": "41319cc1ed09ff2ec785fcc23343867d03e9479c5ebed3546a7fa50fb220729a",
+    "nodeHash": "149eaec8839d431e279706dd85edb1d3405571a1f70b40cea217ee6500929ba4",
+    "ytFile": "yt-dlp_arm64.exe",
+    "ytHash": "3d672ebda85418e572033f6239c9f93f1c93b0db4f85460a84e62333e3e2a229"
+  }
+}

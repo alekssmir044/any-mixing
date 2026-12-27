@@ -2,7 +2,7 @@ import {defineConfig} from 'vite'
 import {download} from './scripts/download.mjs'
 import {headers} from './scripts/local-files.mjs'
 
-const privatePaths = ['**/yt-dlp/**','**/.original/**','**/.work/**','**/test-output/**','**/samples/**','**/qa/**','**/release/**']
+const privatePaths = ['**/yt-dlp/**','**/runtime/**','**/.original/**','**/.work/**','**/test-output/**','**/samples/**','**/qa/**','**/release/**']
 
 export default defineConfig(({mode})=>({
   base:mode==='pages'?'/any-mixing/':'/',

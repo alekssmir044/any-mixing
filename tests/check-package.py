@@ -41,7 +41,7 @@ with ZipFile(archive) as z:
     for folder in ('src','dist','scripts','public','licenses','tests'):
         for f in Path(folder).rglob('*'):
             if not f.is_file() or f.name.startswith('.') or '__pycache__' in f.parts:continue
-            assert 'any@mixing/'+str(f) in names,f
+            assert 'any@mixing/'+f.as_posix() in names,f
     links=0
     for name in ('README.md','QA.md','yt-dlp/README.md','tests/README.md'):
         doc=PurePosixPath('any@mixing',name)

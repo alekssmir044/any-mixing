@@ -1,7 +1,8 @@
 import {download} from './download.mjs'
 import { createServer } from 'node:http'
-import { execFile, execFileSync } from 'node:child_process'
-import { statSync, readdirSync } from 'node:fs'
+import { execFile, execFileSync, spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { statSync, readdirSync, readFileSync } from 'node:fs'
 import { resolve, join, extname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { headers, staticFile } from './local-files.mjs'
@@ -9,9 +10,10 @@ import { headers, staticFile } from './local-files.mjs'
 process.chdir(fileURLToPath(new URL('../',import.meta.url)))
 const dist = resolve('dist')
 const address = '127.0.0.1'
-const port = Number(process.env.PORT || 4174)
-const origin = `http://${address}:${port}`
-const entry = origin + '/'
+const open = process.argv.includes('--open')
+const firstPort = Number(process.env.PORT || 4174)
+let port = firstPort
+let origin = `http://${address}:${port}`
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error('Некорректный порт')
 function modified(path) {
   const st = statSync(path,{throwIfNoEntry:false})
@@ -43,6 +45,7 @@ const policy = [
 ].join('; ')
 const appHeader = 'X-Any-Mixing'
 const appVersion = 'local-v1'
+const build = createHash('sha256').update(readFileSync('dist/sw.js')).update(readFileSync('scripts/download.mjs')).digest('hex').slice(0,20)
 const server=createServer((req,res)=>{
   function reject(code) { res.writeHead(code,{'Content-Type':'text/plain'}).end(String(code)) }
   try {
@@ -60,6 +63,7 @@ const server=createServer((req,res)=>{
     for (const [k,v] of Object.entries(headers)) res.setHeader(k,v)
     res.setHeader('Content-Security-Policy',policy)
     res.setHeader(appHeader,appVersion)
+    res.setHeader('X-Any-Mixing-Build',build)
     res.setHeader('Permissions-Policy','camera=(), microphone=(self), geolocation=()')
     const mime=type[extname(path)]
     if (!mime) return reject(404)
@@ -67,28 +71,62 @@ const server=createServer((req,res)=>{
   } catch { if (!res.headersSent) reject(400); else res.destroy() }
 })
 function openApp() {
-  if (process.argv.includes('--open') && process.platform==='darwin') {
+  if (!open) return
+  const entry=origin+'/'
+  if (process.platform==='darwin') {
     execFile('/usr/bin/open',['-a','Google Chrome',entry],error=>{
       if (error) console.log(`Откройте в браузере ${entry}`)
     })
+  } else if (process.platform==='win32') {
+    // Both browsers support writable directory handles and audio output selection.
+    // Launch directly, without passing the folder name or URL through cmd.exe.
+    const roots=[process.env.ProgramFiles,process.env['ProgramFiles(x86)'],process.env.LOCALAPPDATA].filter(Boolean)
+    const browsers=['Google/Chrome/Application/chrome.exe','Microsoft/Edge/Application/msedge.exe']
+      .flatMap(file=>roots.map(root=>join(root,file)))
+    browsers.push(join(process.env.SystemRoot,'explorer.exe'))
+    function launchNext() {
+      const exe=browsers.shift()
+      if (!exe) return console.log(`Откройте в браузере ${entry}`)
+      if (!statSync(exe,{throwIfNoEntry:false})?.isFile()) return launchNext()
+      const browser=spawn(exe,[entry],{detached:true,stdio:'ignore'})
+      browser.once('error',launchNext)
+      browser.unref()
+    }
+    launchNext()
   }
 }
 server.on('error',async e=>{
-  if (e.code==='EADDRINUSE') {
+  if (e.code==='EADDRINUSE' || e.code==='EACCES') {
     // Reopen only an existing mixer, never an unrelated service on this port.
     try {
       const current=await fetch(origin+'/',{method:'HEAD',redirect:'error',signal:AbortSignal.timeout(2000)})
-      if (current.ok && current.headers.get(appHeader)===appVersion) {
-        console.log(`ANY@MIXING уже запущен · ${entry}`)
+      if (current.ok && current.headers.get(appHeader)===appVersion && current.headers.get('X-Any-Mixing-Build')===build) {
+        console.log(`ANY@MIXING уже запущен · ${origin}/`)
         openApp()
         return
       }
     } catch { /* The other listener may not serve HTTP. */ }
+    // Windows may reserve a range of ports. Keep explicit PORT values strict.
+    if (open && process.platform==='win32' && !process.env.PORT && port-firstPort<9) {
+      port++
+      origin=`http://${address}:${port}`
+      server.listen(port,address)
+      return
+    }
     console.error(`Порт ${port} уже занят. Закройте приложение, которое его использует, и повторите запуск.`)
   } else console.error(e.message)
   process.exitCode=1
 })
-server.listen(port,address,()=>{
-  console.log(`ANY@MIXING · ${entry} · остановить Ctrl+C`)
+server.once('listening',()=>{
+  console.log(`ANY@MIXING · ${origin}/ · остановить Ctrl+C`)
   openApp()
 })
+// Closing the response aborts any download and releases its temporary files.
+function shutdown() {
+  server.close()
+  server.closeAllConnections()
+}
+process.once('SIGINT',shutdown)
+process.once('SIGTERM',shutdown)
+if (process.platform==='win32')process.once('SIGHUP',shutdown)
+server.listen(port,address)
