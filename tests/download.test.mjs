@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {createServer} from 'node:http'
+import {createServer,request} from 'node:http'
 import {once} from 'node:events'
 import {download,trackURL,extractionFailure} from '../scripts/download.mjs'
 
@@ -29,6 +29,16 @@ test('only same-origin JSON POST can request an import and errors never echo lin
   for (const header of [{},{...headers,origin:'https://other.example.org'},{origin}]) {
     assert.equal((await fetch(url,{method:'POST',headers:header,body})).status,403)
   }
+  // Send these headers explicitly. fetch can override both in some runtimes.
+  for(const extra of [{host:'other.example.org'},{'sec-fetch-site':'cross-site'}]) {
+    const status=await new Promise((resolve,reject)=>{
+      request(url,{method:'POST',headers:{...headers,...extra}},res=>{
+        res.resume()
+        resolve(res.statusCode)
+      }).on('error',reject).end(body)
+    })
+    assert.equal(status,403)
+  }
   for(const [payload,status] of [[body,400],['{',400],['null',400],['x'.repeat(9000),413]]){
     const res=await fetch(url,{method:'POST',headers,body:payload})
     assert.equal(res.status,status)
@@ -46,6 +56,10 @@ test('yt-dlp failures report the final error without exposing the source or cred
     ['HTTP Error 429','rate_limit'],
     ['Sign in to confirm your age','restricted'],
     ['Requested format is not available','format'],
+    ['File is larger than max-filesize','size'],
+    ['Does not pass filter','duration'],
+    ['HTTP Error 404','unavailable'],
+    ['Failed to extract any player response','other'],
     ['Tunnel connection failed: 403 Forbidden','network'],
     ['unknown problem','other']
   ]) {
@@ -56,17 +70,10 @@ test('yt-dlp failures report the final error without exposing the source or cred
   }
 })
 
-test('cloud distinguishes rejection of its YouTube requests from a bad track',()=>{
-  const page='WARNING: [youtube] demo: Unable to download webpage: HTTP Error 429: Too Many Requests\n'
-  const player='WARNING: [youtube] demo: Unable to download API page: HTTP Error 403: Forbidden\n'
-  const final='ERROR: [youtube] demo: Failed to extract any player response'
-  const err=extractionFailure(page+player+final,true)
-  assert.equal(err.status,503)
-  assert.equal(err.code,'youtube_page_429_player_403')
-  assert.match(err.message,/YouTube/)
-  assert.doesNotMatch(err.message,/demo/)
-  assert.equal(extractionFailure(page+final,true).code,'youtube_page_429')
-  assert.equal(extractionFailure(player+final,true).code,'youtube_player_403')
-  assert.equal(extractionFailure(page+player+final,false).status,422)
-  assert.equal(extractionFailure(page+player+'ERROR: [youtube] Private video',true).code,'restricted')
+test('format errors use runtime and token warnings only when relevant',()=>{
+  for(const [cause,code] of [['No supported JavaScript runtime','js_runtime'],['Missing PO Token','token_required']]){
+    const warning='WARNING: '+cause+'\n'
+    assert.equal(extractionFailure(warning+'ERROR: No video formats').code,code)
+    assert.equal(extractionFailure(warning+'ERROR: Private video').code,'restricted')
+  }
 })

@@ -56,6 +56,16 @@ try {
   assert(await page.locator('#openYouTube').isHidden())
   await input.fill('https://youtu.be/zzzzzzzzzzz?si=discard')
   assert.equal(await page.getAttribute('#openYouTube','href'),'https://www.youtube.com/watch?v=zzzzzzzzzzz')
+  assert(await page.locator('#linkSubmit').isHidden())
+  assert(await page.locator('#openYouTube').isVisible())
+  assert(await page.locator('#localOnly').isVisible())
+  // Exercise implicit submission without opening a real video.
+  await page.locator('#openYouTube').evaluate(el=>el.addEventListener('click',e=>{
+    e.preventDefault()
+    el.dataset.opened='true'
+  },{once:true}))
+  await input.press('Enter')
+  assert.equal(await page.getAttribute('#openYouTube','data-opened'),'true')
   await snap('link')
   await page.setViewportSize({width:390,height:844})
   await snap('mobile')
@@ -126,6 +136,8 @@ try {
     await page.click('#deckKey'+id)
     console.log('Deck',id,deck.track,deck.duration,(await state()).decks[id].position)
   }
+  assert(await page.locator('#linkSubmit').isVisible())
+  assert(await page.locator('#openYouTube').isHidden())
   await play('A')
   await page.waitForTimeout(1950)
   await snap('saved')

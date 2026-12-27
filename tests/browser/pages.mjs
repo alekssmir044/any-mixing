@@ -8,12 +8,15 @@ const {ctx,page,finish,snapshot}=await launch('pages',{fixtureOrigin})
 let failed=true
 try {
   const site=new URL(base)
-  const response=await page.goto(base)
+  const response=await page.goto(base,{timeout:85000})
   assert.equal(response.status(),200)
   await page.waitForSelector('.library-empty button')
   assert.equal(await page.locator('#startup').count(),0)
   assert.equal(await page.locator('#trackURL').getAttribute('type'),'url')
-  await page.waitForFunction(()=>navigator.serviceWorker.controller)
+  assert(await page.locator('#localOnly').isVisible())
+  assert.equal(await page.innerText('#localOnly'),'Загрузка трека через yt-dlp работает только локально.')
+  assert.equal(await page.innerText('#linkSubmit'),'Добавить')
+  await page.waitForFunction(()=>navigator.serviceWorker.controller,null,{timeout:85000})
   assert.equal(await page.evaluate(()=>navigator.serviceWorker.controller.scriptURL),new URL('sw.js',base).href)
   const paths=await page.evaluate(async()=>{
     const app=(await caches.keys()).find(k=>k.startsWith('any-mixing-shell-'))

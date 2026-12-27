@@ -60,6 +60,8 @@ try {
 
   await page.goto(base)
   await input.waitFor()
+  assert(await page.locator('#localOnly').isHidden())
+  assert.equal(await page.innerText('#linkSubmit'),'Скачать')
   await visible()
   await input.fill('file:///tmp')
   await input.press('Enter')

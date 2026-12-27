@@ -27,6 +27,7 @@ export default defineConfig(({mode})=>({
     }
   },{
     name:'local-track-download',
+    apply:(_,env)=>env.mode!=='pages',
     configureServer(server){
       server.middlewares.use((req,res,next)=>{
         if (req.url==='/mix.html') req.url='/'

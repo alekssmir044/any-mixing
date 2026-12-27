@@ -31,6 +31,9 @@ for (const path of files) {
     throw Error('Файл за пределами состава приложения: '+path)
   }
   const b = await readFile(dist+path)
+  if (pages && /\.(?:js|html)$/.test(path) && b.includes('/api/track')) {
+    throw Error('В веб-сборке обнаружен вызов локального загрузчика в '+path)
+  }
   hash.update(path).update('\0').update(b)
   bytes += b.length
 }

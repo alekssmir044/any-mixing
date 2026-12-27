@@ -1,6 +1,5 @@
 import { saveTrack, trackFolder } from './folder.ts'
 import { audioBlob, audioName, downloadDirect, webURL } from './direct.ts'
-import { supportedPage } from './providers.js'
 import { recordTab, stopRecording } from './tab-capture.ts'
 
 const web=import.meta.env.MODE==='pages'
@@ -13,28 +12,14 @@ function find<T extends HTMLElement=HTMLElement>(selector:string) {
 
 const localError='Запустите ANY@MIXING.command и повторите загрузку.'
 
-const cloudError='Сервер yt-dlp недоступен. Повторите попытку через минуту.'
-const endpoint=web ? import.meta.env.VITE_TRACK_API?.trim() : ''
-const cloud=endpoint==='/api/track' || /^https:\/\/[a-z0-9.-]+\/api\/track$/i.test(endpoint)
-
-function cloudLink(value:string){
-  if(!cloud)return
-  try {
-    const url=webURL(value)
-    if(supportedPage(url))return url.href
-  } catch { /* The field can be incomplete while typing. */ }
-}
-
-async function downloadServer(url:string,signal:AbortSignal){
-  const fallback=web?cloudError:localError
+async function downloadLocal(url:string,signal:AbortSignal){
   const controller=new AbortController()
   const abort=()=>controller.abort()
-  // Include cold start time in addition to the service's own download timeout.
   const timer=window.setTimeout(abort,240000)
   signal.addEventListener('abort',abort,{once:true})
   try {
     signal.throwIfAborted()
-    const response=await fetch(web?endpoint:'/api/track',{
+    const response=await fetch('/api/track',{
       method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url}),
       credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal,cache:'no-store',redirect:'error'
     })
@@ -43,19 +28,19 @@ async function downloadServer(url:string,signal:AbortSignal){
       if(typeof body?.message==='string' && body.message.length<=300)throw new Error(body.message)
       if(response.status===429)throw new Error('Слишком много загрузок. Попробуйте позже.')
       if(response.status===413)throw new Error('Трек больше 120 МБ.')
-      throw new Error(fallback)
+      throw new Error(localError)
     }
     const key=response.headers.get('X-Track-Key')
     const name=decodeURIComponent(response.headers.get('X-Track-Name')||'')
     const type=response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase()
-    if(!key||!/^[a-z0-9_-]{1,128}$/i.test(key)||!name||!type?.startsWith('audio/'))throw new Error(fallback)
+    if(!key||!/^[a-z0-9_-]{1,128}$/i.test(key)||!name||!type?.startsWith('audio/'))throw new Error(localError)
     const file=audioName(name,type)
     const blob=await audioBlob(response)
     return {source:new File([blob],file.name,{type:file.type}),key}
   } catch(error) {
     signal.throwIfAborted()
     if(controller.signal.aborted)throw new Error('Загрузка заняла слишком много времени. Повторите попытку.')
-    if(error instanceof TypeError || error instanceof URIError)throw new Error(fallback)
+    if(error instanceof TypeError || error instanceof URIError)throw new Error(localError)
     throw error
   } finally {
     clearTimeout(timer)
@@ -151,8 +136,12 @@ export function bindDownload(add:(file:File,key:string,savedHere:boolean)=>void)
   const note=find('#linkNote')
   const progress=find('#linkProgress')
   if(web){
-    input.placeholder=cloud?'Ссылка на трек':'Ссылка на аудио'
-    input.title=cloud?'Ссылка на открытую страницу для yt-dlp или прямая ссылка на аудиофайл':'Прямая HTTPS-ссылка на аудиофайл'
+    form.setAttribute('aria-label','Добавить аудио')
+    input.placeholder='Ссылка на аудио'
+    input.title='Прямая HTTPS-ссылка на аудиофайл или ссылка на YouTube'
+    input.setAttribute('aria-describedby','localOnly linkNote')
+    find('#localOnly').hidden=false
+    submit.textContent='Добавить'
     input.setAttribute('aria-label',input.title)
   }
   let pending:AbortController|undefined
@@ -169,9 +158,9 @@ export function bindDownload(add:(file:File,key:string,savedHere:boolean)=>void)
   function renderCapture(){
     const recording=capture==='recording'
     const ready=canRecord && !pending
-    const youtube=web && !pending && watchPage(input.value.trim())
-    const href=ready && youtube
-    hint.hidden=!youtube
+    const href=web && !pending && watchPage(input.value.trim())
+    submit.hidden=!!pending || !!href
+    hint.hidden=!href
     hint.textContent=canRecord?'При выборе вкладки включите передачу звука.':'Для записи вкладки откройте микшер в Chrome на компьютере.'
     actions.hidden=!ready && !recording
     start.hidden=!ready
@@ -184,13 +173,10 @@ export function bindDownload(add:(file:File,key:string,savedHere:boolean)=>void)
   }
 
   let readOnly=false
-  function message(text:string,warning=false,disclose=true){
-    const disclosure=disclose && cloudLink(input.value.trim())?'«Скачать» передаст ссылку серверу yt-dlp.':''
-    const title=disclosure?disclosure+' '+text:text
-    if(note.title!==title){
-      if(disclosure)note.replaceChildren(disclosure,document.createElement('br'),text)
-      else note.textContent=text
-      note.title=title
+  function message(text:string,warning=false){
+    if(note.title!==text){
+      note.textContent=text
+      note.title=text
     }
     note.classList.toggle('warning',warning)
   }
@@ -204,7 +190,7 @@ export function bindDownload(add:(file:File,key:string,savedHere:boolean)=>void)
   function working(active:boolean){
     form.setAttribute('aria-busy',String(active))
     renderCapture()
-    submit.hidden=note.hidden=active
+    note.hidden=active
     progress.hidden=cancel.hidden=!active
     progress.textContent=active && capture==='idle'?'Скачиваем…':''
   }
@@ -272,7 +258,7 @@ export function bindDownload(add:(file:File,key:string,savedHere:boolean)=>void)
       if(signal.aborted)return
       const text=error instanceof Error && !(error instanceof DOMException) ? error.message :
         'Не удалось записать звук. Выберите вкладку со звуком в Chrome на компьютере.'
-      message(text,true,false)
+      message(text,true)
     } finally {
       if(pending===controller){
         pending=undefined
@@ -301,7 +287,11 @@ export function bindDownload(add:(file:File,key:string,savedHere:boolean)=>void)
     if(pending)return
     const url=input.value.trim()
     if(!/^https:\/\//i.test(url)||!input.validity.valid)return problem('Вставьте полную ссылку, начинающуюся с https://')
-    const remote=cloudLink(url)
+    if(web && watchPage(url)){
+      renderCapture()
+      open.click()
+      return
+    }
     const folder=trackFolder
     const controller=new AbortController()
     pending=controller
@@ -310,12 +300,7 @@ export function bindDownload(add:(file:File,key:string,savedHere:boolean)=>void)
     working(true)
     input.blur()
     try{
-      if(remote)progress.textContent='Скачиваем через yt-dlp…'
-      const wait=remote ? window.setTimeout(()=>{
-        if(pending===controller)progress.textContent='Ждём ответ сервера yt-dlp…'
-      },6000) : undefined
-      const {source,key}=await (web&&!remote?downloadDirect:downloadServer)(remote||url,signal)
-        .finally(()=>clearTimeout(wait))
+      const {source,key}=await (web?downloadDirect:downloadLocal)(url,signal)
       signal.throwIfAborted()
       await checkAudio(source,signal)
       if(!audioSuffix.test(source.name))progress.textContent='Готовим MP3…'

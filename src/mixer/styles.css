@@ -2382,7 +2382,7 @@ button:enabled:active { transition: none }
 .track-link { flex:none; margin:0 12px 10px }
 .library:has(.library-empty .btn) .search-box { display:none }
 .link-line { display:flex; align-items:center; gap:8px; min-height:36px }
-.link-line input, .link-line button {
+.link-line input, .link-line button, #openYouTube {
   min-height:36px; border:1px solid var(--line); border-radius:7px; color:var(--text);
   background:var(--overlay); font:500 14px/1.1 var(--font-ui); padding:0 9px
 }
@@ -2390,8 +2390,10 @@ button:enabled:active { transition: none }
 .link-line input::placeholder { opacity:1; color:var(--dim) }
 .link-line input:focus-visible { outline-color:var(--pine) }
 .link-line input[aria-invalid=true] { outline-color:var(--love-ink); border-color:var(--love-ink) }
-.link-line button { color:var(--surface); background:var(--pine); cursor:pointer; font-weight:700 }
-.link-line button:hover { background:#235e71 }
+.link-line button, #openYouTube { color:var(--surface); background:var(--pine); cursor:pointer; font-weight:700 }
+.link-line button:hover, #openYouTube:hover { background:#235e71 }
+#openYouTube { display:inline-flex; align-items:center; gap:4px; white-space:nowrap; text-decoration:none; font-size:13px }
+#openYouTube:focus-visible { outline:2px solid var(--pine); outline-offset:2px }
 #linkCancel { color:var(--love-ink); background:var(--surface); border-color:var(--acid-line) }
 #linkCancel:hover { background:var(--acid-soft) }
 #linkProgress { display:block; font:600 12px/1.3 var(--font-ui); margin:5px 1px 0; color:var(--pine) }
@@ -2410,7 +2412,7 @@ button:enabled:active { transition: none }
   .library { max-height:none }
   .library-list { flex:none; max-height:137px }
   .link-line input { font-size:16px }
-  .link-line button, .link-line input { min-height:40px }
+  .link-line button, .link-line input, #openYouTube { min-height:40px }
 }
 @media (max-width:520px) {
   .track-link { margin-inline:10px }
@@ -2421,14 +2423,9 @@ button:enabled:active { transition: none }
   display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; margin-top:7px;
   font:600 12px/1.2 var(--font-ui)
 }
-.tab-actions button, .tab-actions a {
-  display:inline-flex; align-items:center; justify-content:center; min-height:33px;
-  gap:5px; font:inherit; border-radius:7px; cursor:pointer
-}
-.tab-actions a { flex:auto; color:#235e71; text-decoration:none }
-.tab-actions a:hover { text-decoration:underline; text-underline-offset:3px }
-.tab-actions a:focus-visible { outline:2px solid var(--pine); outline-offset:2px }
 .tab-actions button {
+  display:inline-flex; align-items:center; justify-content:center; min-height:33px;
+  gap:5px; font:inherit; border-radius:7px; cursor:pointer;
   flex:auto; padding:0 7px; color:#943e5c; border:1px solid var(--acid-line); background:var(--surface)
 }
 .tab-actions button:hover { background:var(--acid-soft) }
@@ -2439,9 +2436,9 @@ button:enabled:active { transition: none }
 #tabFinish { color:var(--surface); background:#943e5c; border-color:#943e5c }
 #tabFinish:hover { background:#7e324c }
 #tabFinish::before { border-radius:1px }
-#tabHint { font:500 12px/1.35 var(--font-ui); color:var(--muted); margin:4px 1px 0; text-wrap:pretty }
+#localOnly, #tabHint { font:500 12px/1.35 var(--font-ui); color:var(--muted); margin:4px 1px 0; text-wrap:pretty }
 #linkProgress.capture { overflow-wrap:anywhere; color:var(--text) }
 #linkProgress.capture::before { display:none }
 @media (max-width:1080px), (pointer:coarse) {
-  .tab-actions button, .tab-actions a { min-height:40px; font-size:13px }
+  .tab-actions button { min-height:40px; font-size:13px }
 }
