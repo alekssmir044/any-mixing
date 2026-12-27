@@ -1280,7 +1280,7 @@ export function createMixer() {
       else if (!state.devices.length) select.title = 'Нажми, чтобы разрешить доступ к списку устройств';
       else select.title = 'Куда выводить звук';
     };
-    fill(dom.mainOutput, state.mainOutput, 'по умолчанию');
+    fill(dom.mainOutput, state.mainOutput, 'системный');
     fill(dom.previewOutput, state.previewOutput, 'как основной');
   }
 
