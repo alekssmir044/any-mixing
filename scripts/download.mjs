@@ -7,6 +7,7 @@ import {join} from 'node:path'
 import {pipeline} from 'node:stream/promises'
 import {fileURLToPath} from 'node:url'
 import {openTunnel,publicHost} from './public-tunnel.mjs'
+import {musicAuth,musicDownload,musicFailure,musicLink} from './yandex.mjs'
 
 const windows=process.platform==='win32'
 const executable=windows?'yt-dlp.exe':'yt-dlp_macos'
@@ -145,12 +146,15 @@ export async function download(req,res,origin) {
   if(req.headers.host!==new URL(origin).host ||
     (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site']!=='same-origin'))
     return fail(403,'Откройте приложение по локальному адресу.')
-  if(busy)return fail(409,'Дождитесь окончания текущей загрузки.')
   if(Number(req.headers['content-length'])>8192)return fail(413,malformed)
   const ctrl=new AbortController()
   res.on('close',()=>ctrl.abort())
   const timeout=setTimeout(()=>ctrl.abort(new Failure(504,'Источник слишком долго не отвечает. Повторите загрузку.')),180000)
-  let dir,proxy,locked=false
+  let dir,proxy,locked=false,yandex=false
+  function json(data) {
+    res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'})
+    res.end(JSON.stringify(data))
+  }
   try {
     const chunks=[]
     let bytes=0
@@ -162,26 +166,39 @@ export async function download(req,res,origin) {
     const data=Buffer.concat(chunks).toString('utf8')
     let body
     try {body=JSON.parse(data)} catch {throw new Failure(400,malformed)}
+    if(['login','check','logout'].includes(body?.action)){
+      yandex=true
+      return json(await musicAuth(body,ctrl.signal))
+    }
     const url=trackURL(body?.url)
     ctrl.signal.throwIfAborted()
     if(busy)throw new Failure(409,'Сервис занят. Повторите через несколько секунд.')
     if(!windows && process.platform!=='darwin')throw new Failure(503,'Загрузка по ссылке доступна в сборках для Windows и macOS.')
+    yandex=true
+    const link=musicLink(new URL(url))
+    yandex=!!link
     locked=busy=true
+    if(link&&!link.id)return json(await musicDownload(link,body.session,null,ctrl.signal,limit,body.destination))
     dir=await mkdtemp(join(tmpdir(),'any-mixing-'))
-    proxy=await openTunnel()
-    const file=await fetchAudio(url,dir,proxy.url,ctrl.signal)
+    if(!link)proxy=await openTunnel()
+    const file=link?await musicDownload(link,body.session,dir,ctrl.signal,limit,body.destination):await fetchAudio(url,dir,proxy.url,ctrl.signal)
     ctrl.signal.throwIfAborted()
     res.writeHead(200,{'Content-Type':file.type,'Content-Length':file.size,
       'Cache-Control':'no-store','X-Track-Name':encodeURIComponent(file.name),'X-Track-Key':file.key,
       'Content-Disposition':"attachment; filename*=UTF-8''"+encodeURIComponent(file.name)})
     await pipeline(createReadStream(file.path),res,{signal:ctrl.signal})
   } catch(e) {
-    if(e instanceof Failure)fail(e.status,e.message)
+    if(ctrl.signal.reason instanceof Failure)fail(ctrl.signal.reason.status,ctrl.signal.reason.message)
+    else if(e instanceof Failure)fail(e.status,e.message)
+    else if(yandex){
+      const error=musicFailure(e)
+      fail(error.status,error.message)
+    }
     else fail(500,'Загрузка прервалась. Проверьте свободное место и повторите попытку.')
   } finally {
     clearTimeout(timeout)
     proxy?.close()
-    if(dir)await rm(dir,{recursive:true,force:true,maxRetries:5,retryDelay:120}).catch(()=>{})
     if(locked)busy=false
+    if(dir)await rm(dir,{recursive:true,force:true,maxRetries:5,retryDelay:120}).catch(()=>{})
   }
 }

@@ -1690,6 +1690,8 @@ export function createMixer() {
     state.tracks = tracks;
     libraryChanged = true;
     state.trackById = new Map(tracks.map((track) => [track.id, track]));
+    metadataQueue.length = 0;
+    queueMetadata(tracks);
     state.folderName = folderName;
     dom.trackSearch.value = '';
     refreshAfterLibraryChange();
@@ -2095,7 +2097,49 @@ export function createMixer() {
   // ---------------------------------------------------------------------------
 
   function normalizedSearch(text) {
-    return text.toLowerCase().replace(/ё/g, 'е');
+    return text.normalize('NFKC').toLowerCase().replace(/ё/g, 'е').replace(/[\s_]+/g, ' ').trim();
+  }
+
+  const metadataQueue = [];
+  let metadataWorker;
+  let indexing = false;
+  function queueMetadata(tracks) {
+    for (const track of tracks) {
+      if (track.indexed) continue;
+      track.indexed = true;
+      metadataQueue.push(track);
+    }
+    if (!indexing) readNextMetadata();
+  }
+
+  function readNextMetadata() {
+    const track = metadataQueue.shift();
+    indexing = !!track;
+    if (!track) return;
+    metadataWorker ??= new Worker(new URL('./metadata.worker.ts', import.meta.url), {type:'module', name:'Теги треков'});
+    metadataWorker.onerror = () => {
+      metadataWorker.terminate();
+      metadataWorker = null;
+      metadataQueue.length = 0;
+      indexing = false;
+    };
+    metadataWorker.onmessage = ({data}) => {
+      if (data.text && state.trackById.get(track.id) === track) {
+        track.searchText += ' ' + normalizedSearch(data.text);
+        if (data.summary) {
+          track.sub = data.summary + ' · ' + track.sub;
+          const sub = track.row?.querySelector('.track-sub');
+          if (sub) sub.title = sub.textContent = track.sub;
+        }
+        if (dom.trackSearch.value) {
+          previousQuery = null;
+          refreshAfterLibraryChange();
+        }
+      }
+      metadataWorker.onmessage = null;
+      readNextMetadata();
+    };
+    metadataWorker.postMessage(track.file);
   }
 
   function makeTrack(file, index, relPath = file.webkitRelativePath || file.name) {
@@ -2123,14 +2167,15 @@ export function createMixer() {
     };
   }
 
-  function addDownload(file, key, savedHere) {
+  function addDownload(file, key, savedHere, position) {
     const id = 'download-' + key;
     // Keep an already playing instance intact even if the same link is pasted twice.
     const sameFile = savedHere && trackFolder
       ? state.tracks.find(track => track.relPath === trackFolder.name + '/' + file.name && track.file.size === file.size)
       : null;
     const track = state.trackById.get(id) || sameFile || { ...makeTrack(file, 0), id };
-    insertTracks([track], 'Загрузки');
+    insertTracks([track], 'Загрузки', position);
+    if (position !== undefined) return;
     const targets = DECK_IDS.filter(key => decks[key].track === track);
     toast(targets.length
       ? `«${track.name}» · дека ${targets.join(' + ')}`
@@ -2151,14 +2196,18 @@ export function createMixer() {
     insertTracks(Array.from(tracks.values()), 'Файлы');
   }
 
-  function insertTracks(tracks, source) {
+  function insertTracks(tracks, source, position) {
     const added = new Set(tracks);
-    state.tracks = tracks.concat(state.tracks.filter(track => !added.has(track)));
+    state.tracks = state.tracks.filter(track => !added.has(track));
+    state.tracks.splice(position ?? 0, 0, ...tracks);
     for (const track of tracks) state.trackById.set(track.id, track);
+    queueMetadata(tracks);
     libraryChanged = true;
     if (!state.folderName) state.folderName = source;
-    dom.trackSearch.value = '';
-    dom.libraryList.scrollTop = 0;
+    if (position === undefined) {
+      dom.trackSearch.value = '';
+      dom.libraryList.scrollTop = 0;
+    }
     refreshAfterLibraryChange();
 
     for (const id of DECK_IDS) {
@@ -2322,10 +2371,11 @@ export function createMixer() {
       dom.libraryList.replaceChildren(fragment);
     }
     const filtering = previousQuery !== query;
+    const words = query.split(' ');
     let matches = 0;
     for (const track of state.tracks) {
       if (filtering) {
-        const show = !query || track.searchText.includes(query);
+        const show = !query || words.every(word => track.searchText.includes(word));
         if (show) matches++;
         if (track.row.hidden === show) track.row.hidden = !show;
       }

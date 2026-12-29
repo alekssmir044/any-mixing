@@ -29,7 +29,12 @@ const dest='release/ANY-MIXING.zip'
 const stream=createWriteStream(temp,{flags:'wx'})
 const writer=new ZipWriter(Writable.toWeb(stream),{useWebWorkers:false,level:6,bufferedWrite:false})
 try {
+  await writer.add('any@mixing/scripts/yandex-client.mjs',
+    new BlobReader(await openAsBlob('node_modules/@dvxch/yandex-music/dist/index.mjs')),{unixMode:0o100644})
+  await writer.add('any@mixing/scripts/browser-id3-writer.mjs',
+    new BlobReader(await openAsBlob('node_modules/browser-id3-writer/dist/browser-id3-writer.mjs')),{unixMode:0o100644})
   for (const path of files.sort()) {
+    if(path==='scripts/yandex-client.mjs'||path==='scripts/browser-id3-writer.mjs')continue
     const meta=await lstat(path)
     const binary=path===downloader
     if(!meta.isFile() || meta.size>(binary?40e6:16e6) || path.includes('..')) throw Error('Неожиданный файл '+path)

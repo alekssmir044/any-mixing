@@ -6,16 +6,19 @@ import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 const builtin = join(homedir(),'.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs')
 const pw = process.env.PLAYWRIGHT_MODULE || (existsSync(builtin) && builtin)
-const {chromium} = await import(pw?pathToFileURL(resolve(pw)).href:'playwright')
+const {chromium,webkit} = await import(pw?pathToFileURL(resolve(pw)).href:'playwright')
 export const base=process.env.BASE || 'http://127.0.0.1:4174/'
 export const out=resolve('test-output')
 export async function launch(label,{allowTrackImport=false}={}) {
   await mkdir(join(out,'visual'),{recursive:true})
   const profile=process.env.PROFILE || await mkdtemp(join(out,'chrome-'))
   if (![out,resolve('.work')].some(root=>resolve(profile).startsWith(root+sep))) throw Error('Disposable test profiles only')
-  const ctx=await chromium.launchPersistentContext(profile,{
-    channel:'chrome',headless:true,args:['--disable-background-networking','--enable-precise-memory-info'],
-    viewport:{width:Number(process.env.WIDTH)||1440,height:900},locale:'ru-RU',acceptDownloads:true
+  const browser=process.env.BROWSER==='webkit'?webkit:chromium
+  const ctx=await browser.launchPersistentContext(profile,{
+    ...(browser===chromium?{channel:process.env.BROWSER==='chromium'?undefined:'chrome',
+      args:['--disable-background-networking','--enable-precise-memory-info']}:{}),headless:true,
+    viewport:{width:Number(process.env.WIDTH)||1440,height:900},locale:'ru-RU',acceptDownloads:true,
+    serviceWorkers:allowTrackImport?'block':'allow'
   })
   const page=ctx.pages()[0], origin=new URL(base).origin
   const issues=[], requests=[],workers=[]

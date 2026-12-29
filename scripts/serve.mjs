@@ -45,7 +45,9 @@ const policy = [
 ].join('; ')
 const appHeader = 'X-Any-Mixing'
 const appVersion = 'local-v1'
-const build = createHash('sha256').update(readFileSync('dist/sw.js')).update(readFileSync('scripts/download.mjs')).digest('hex').slice(0,20)
+const build = createHash('sha256').update(readFileSync('dist/sw.js'))
+  .update(readFileSync('scripts/download.mjs')).update(readFileSync('scripts/public-tunnel.mjs'))
+  .update(readFileSync('scripts/yandex.mjs')).digest('hex').slice(0,20)
 const server=createServer((req,res)=>{
   function reject(code) { res.writeHead(code,{'Content-Type':'text/plain'}).end(String(code)) }
   try {
@@ -75,7 +77,9 @@ function openApp() {
   const entry=origin+'/'
   if (process.platform==='darwin') {
     execFile('/usr/bin/open',['-a','Google Chrome',entry],error=>{
-      if (error) console.log(`Откройте в браузере ${entry}`)
+      if (error) execFile('/usr/bin/open',[entry],failed=>{
+        if(failed)console.log(`Откройте в браузере ${entry}`)
+      })
     })
   } else if (process.platform==='win32') {
     // Both browsers support writable directory handles and audio output selection.

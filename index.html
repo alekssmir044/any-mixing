@@ -55,20 +55,25 @@
         </div>
 
         <!-- local-download -->
-        <form class="track-link" id="trackLinkForm" aria-label="Скачать трек по ссылке" aria-busy="false" novalidate>
+        <form class="track-link" id="trackLinkForm" aria-label="Скачать трек или плейлист по ссылке" aria-busy="false" novalidate>
           <div class="link-line">
-            <input id="trackURL" name="trackURL" aria-label="Ссылка на трек" aria-describedby="linkNote" type="url" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="Ссылка на трек" maxlength="4096" enterkeyhint="go" required>
+            <input id="trackURL" name="trackURL" aria-label="Ссылка на трек или плейлист Яндекс Музыки" aria-describedby="linkNote" type="url" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="Трек или плейлист Яндекса" maxlength="4096" enterkeyhint="go" required>
             <button type="submit" id="linkSubmit">Скачать</button>
             <button type="button" id="linkCancel" hidden>Отмена</button>
           </div>
           <span id="linkProgress" role="status" hidden></span>
+          <div id="musicLogin" hidden>
+            <a href="https://ya.ru/device" target="_blank" rel="noopener noreferrer">Открыть Яндекс ID ↗</a>
+            <span>Введите код <strong id="musicCode"></strong></span>
+          </div>
+          <button type="button" id="musicLogout" hidden>Яндекс Музыка · Выйти</button>
           <p id="linkNote" role="status"></p>
         </form>
         <!-- end-local-download -->
 
         <label class="search-box" for="trackSearch">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l5 5"></path></svg>
-          <input id="trackSearch" type="search" name="trackSearch" aria-label="Поиск по трекам" placeholder="Поиск…" autocomplete="off" spellcheck="false">
+          <input id="trackSearch" type="search" name="trackSearch" aria-label="Поиск по именам файлов и тегам" placeholder="Поиск по файлам и тегам…" autocomplete="off" spellcheck="false">
         </label>
 
         <div class="library-list" id="libraryList" aria-live="polite"></div>

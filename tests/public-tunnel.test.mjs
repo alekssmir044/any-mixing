@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
+import dgram from 'node:dgram'
 import dns from 'node:dns/promises'
-import {once} from 'node:events'
+import {EventEmitter,once} from 'node:events'
 import net from 'node:net'
+import os from 'node:os'
 import test from 'node:test'
 import {openTunnel,publicHost} from '../scripts/public-tunnel.mjs'
 
@@ -14,13 +16,12 @@ test('only fully qualified internet names are accepted',()=>{
   }
 })
 
-test('authenticated CONNECT checks DNS before opening a single pinned TLS connection',async t=>{
+async function setup(t,resolve) {
   // All DNS responses are simulated. The only possible target is a loopback echo server.
   const echo=net.createServer(socket=>socket.on('error',()=>socket.destroy()).pipe(socket)).listen(0,'127.0.0.1')
   await once(echo,'listening')
   t.after(()=>echo.close())
-  let address
-  const lookup=t.mock.method(dns,'lookup',async()=>[{address}])
+  const lookup=t.mock.method(dns,'lookup',resolve)
   const dial=t.mock.method(net,'createConnection',()=>new net.Socket().connect(echo.address().port,'127.0.0.1'))
   const tunnel=await openTunnel()
   t.after(()=>tunnel.close())
@@ -36,6 +37,12 @@ test('authenticated CONNECT checks DNS before opening a single pinned TLS connec
     assert.equal(Number(reply.toString().split(' ')[1]),status)
     return socket
   }
+  return {send,connect,lookup,dial,tunnel}
+}
+
+test('authenticated CONNECT checks DNS before opening a single pinned TLS connection',async t=>{
+  let address
+  const {send,connect,lookup,dial,tunnel}=await setup(t,async()=>[{address}])
   await send(407,connect,'Basic bogus')
   await send(403,'GET http://audio.example.org/')
   await send(403,'CONNECT audio.example.org:8443')
@@ -65,4 +72,35 @@ test('authenticated CONNECT checks DNS before opening a single pinned TLS connec
   const closed=once(client,'close')
   tunnel.close()
   await closed
+})
+
+test('synthetic YouTube addresses require a macOS tunnel and bind to its current IP',async t=>{
+  let address='240.0.0.11'
+  const {send,dial}=await setup(t,async()=>[{address}])
+  const youtube='CONNECT www.youtube.com:443'
+  let source='198.18.0.2'
+  t.mock.method(os,'platform',()=> 'darwin')
+  t.mock.method(os,'networkInterfaces',()=>({utun4:[{address:'198.18.0.2'}],en0:[{address:'192.168.0.5'}]}))
+  const probe=t.mock.method(dgram,'createSocket',()=>Object.assign(new EventEmitter(),{
+    connect(port,host) {
+      assert.equal(port,443)
+      assert.equal(host,address)
+      queueMicrotask(()=>this.emit('connect'))
+    },
+    address:()=>({address:source}),
+    close() {}
+  }))
+  await send(403,'CONNECT fakeyoutube.com:443')
+  await send(403,'CONNECT youtube.com.example.org:443')
+  for (address of ['127.0.0.1','192.168.0.1','198.18.0.1','255.255.255.255']) await send(403,youtube)
+  assert.equal(probe.mock.callCount(),0)
+  address='240.0.0.11'
+  await send(200,youtube)
+  assert.deepEqual(dial.mock.calls[0].arguments[0],{host:address,port:443,localAddress:source})
+  address='240.0.0.28'
+  await send(200,'CONNECT rr1.googlevideo.com:443')
+  assert.deepEqual(dial.mock.calls[1].arguments[0],{host:address,port:443,localAddress:source})
+  source='192.168.0.5'
+  await send(403,youtube)
+  assert.equal(dial.mock.callCount(),2)
 })

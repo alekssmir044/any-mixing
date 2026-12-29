@@ -9,6 +9,7 @@ from zipfile import ZipFile
 
 pins = json.loads(Path('scripts/windows.json').read_text('utf-8'))
 files = {'ANY@MIXING.cmd', 'README.txt', 'runtime/node.exe', 'runtime/LICENSE',
+         'scripts/yandex.mjs', 'scripts/yandex-client.mjs', 'scripts/browser-id3-writer.mjs',
          'scripts/serve.mjs', 'scripts/download.mjs', 'scripts/public-tunnel.mjs', 'scripts/local-files.mjs',
          'yt-dlp/yt-dlp.exe', 'yt-dlp/COPYING', 'yt-dlp/LICENSE', 'yt-dlp/README.md', 'yt-dlp/THIRD_PARTY_LICENSES.txt'}
 sw = Path('dist/sw.js').read_text('utf-8')

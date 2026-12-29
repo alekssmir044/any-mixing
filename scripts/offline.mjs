@@ -17,11 +17,17 @@ async function list(dir) {
 if (!pages) {
   const notices = resolve(dist,'licenses')
   await mkdir(notices,{recursive:true})
-  for (const name of ['wasm-media-encoders','@swc/helpers','@zip.js/zip.js']) {
+  for (const name of ['wasm-media-encoders','@swc/helpers','@zip.js/zip.js','@dvxch/yandex-music',
+    'music-metadata','strtok3','media-typer','@borewit/text-codec','win-guid','token-types','@tokenizer/token','ieee754']) {
     const filename = name.replace(/^@/,'').replace('/','-')+'.txt'
-    await copyFile(resolve('node_modules',name,'LICENSE'),resolve(notices,filename))
+    const license=resolve('node_modules',name,'LICENSE')
+    await copyFile(license,resolve(notices,filename)).catch(error=>{
+      if(error.code!=='ENOENT')throw error
+      return copyFile(license+'.txt',resolve(notices,filename))
+    })
   }
   await copyFile(resolve('licenses/LAME-COPYING.txt'),resolve(notices,'LAME-COPYING.txt'))
+  await copyFile(resolve('node_modules/browser-id3-writer/LICENSE.md'),resolve(notices,'browser-id3-writer.txt'))
 }
 
 const files = (await list(dist)).sort()

@@ -102,7 +102,7 @@ async function writeTrack(folder:FileSystemDirectoryHandle,file:File,signal:Abor
   throw new Error('Слишком много одноимённых файлов.')
 }
 
-export async function saveTrack(file:File,folder:FileSystemDirectoryHandle|undefined,signal:AbortSignal) {
+export async function saveTrack(file:File,folder:FileSystemDirectoryHandle|undefined,signal:AbortSignal,requireFolder=false) {
   if(folder) {
     try {
       const write=()=>writeTrack(folder,file,signal)
@@ -111,6 +111,7 @@ export async function saveTrack(file:File,folder:FileSystemDirectoryHandle|undef
     } catch { signal.throwIfAborted() }
   }
   signal.throwIfAborted()
+  if(requireFolder)throw new Error('Не удалось записать плейлист. Проверьте доступ к папке и свободное место.')
   const link=document.createElement('a')
   link.download=file.name
   link.href=URL.createObjectURL(file)

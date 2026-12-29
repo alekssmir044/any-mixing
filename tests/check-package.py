@@ -27,6 +27,10 @@ with ZipFile(archive) as z:
         assert stat.S_IMODE(mode)==(0o755 if n==downloader or n.endswith('.command') else 0o644),n
         assert info.file_size <= (40_000_000 if n==downloader else 16_000_000),n
         source=Path(*path.parts[1:])
+        if source.as_posix()=='scripts/yandex-client.mjs':
+            source=Path('node_modules/@dvxch/yandex-music/dist/index.mjs')
+        if source.as_posix()=='scripts/browser-id3-writer.mjs':
+            source=Path('node_modules/browser-id3-writer/dist/browser-id3-writer.mjs')
         data=z.read(n)
         assert source.is_file() and data==source.read_bytes(),n
         if n==downloader:
@@ -35,7 +39,7 @@ with ZipFile(archive) as z:
     for required in ['package.json','package-lock.json','dist/sw.js','dist/index.html','dist/bpm-worker.js',
                      'dist/stretch-worklet.js','dist/licenses/LAME-COPYING.txt','ANY@MIXING.command',
                      'scripts/serve.mjs','scripts/local-files.mjs','scripts/download.mjs','scripts/public-tunnel.mjs',
-                     'README.md','QA.md']:
+                     'scripts/yandex.mjs','scripts/yandex-client.mjs','scripts/browser-id3-writer.mjs','README.md','QA.md']:
         assert 'any@mixing/'+required in names,required
     assert [n for n in names if n.endswith('.command')]==['any@mixing/ANY@MIXING.command']
     for folder in ('src','dist','scripts','public','licenses','tests'):

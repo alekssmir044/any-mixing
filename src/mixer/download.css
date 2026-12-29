@@ -1,4 +1,13 @@
 .track-link { flex:none; margin:0 12px 10px }
+#musicLogin {
+  display:grid; gap:5px; background:var(--overlay); border-radius:7px; padding:9px;
+  margin-top:6px; font:500 14px/1.35 var(--font-ui)
+}
+#musicLogin a, #musicLogout { color:var(--pine) }
+#musicCode { font:700 16px var(--font-mono); user-select:all; letter-spacing:.06em }
+#musicLogout { float:right; margin:5px 0 0 5px; font:600 12px/1.3 var(--font-ui); cursor:pointer; padding:0; border:0; background:none }
+#musicLogout:hover { text-decoration:underline }
+#linkProgress { overflow-wrap:anywhere }
 .link-line { display:flex; align-items:center; gap:8px; min-height:36px }
 .link-line input, .link-line button {
   min-height:36px; border:1px solid var(--line); border-radius:7px; color:var(--text);

@@ -1,8 +1,10 @@
 import {randomBytes} from 'node:crypto'
+import dgram from 'node:dgram'
 import dns from 'node:dns/promises'
 import {once} from 'node:events'
 import {createServer} from 'node:http'
 import net from 'node:net'
+import os from 'node:os'
 
 export function publicHost(hostname) {
   if (typeof hostname!=='string' || hostname.length>253) return false
@@ -30,6 +32,28 @@ function routable({address}) {
     && !address.includes('%') && !excluded.check(address,'ipv6')
 }
 
+// INCY on macOS returns synthetic 240.x addresses. Keep these out of the
+// public address list and require a tunnel route for each YouTube connection.
+const youtubeHost=/(?:^|\.)(?:youtube\.com|youtu\.be|youtube-nocookie\.com|googlevideo\.com|ytimg\.com|youtubei?\.googleapis\.com)$/i
+async function target(hostname,addresses) {
+  const synthetic=addresses.find(({address})=>net.isIPv4(address) && address.startsWith('240.'))
+  if (synthetic && os.platform()==='darwin' && youtubeHost.test(hostname)) {
+    // UDP connect selects the route's source address without sending a packet.
+    const probe=dgram.createSocket('udp4')
+    try {
+      probe.connect(443,synthetic.address)
+      await once(probe,'connect')
+      const localAddress=probe.address().address
+      const tunnel=Object.entries(os.networkInterfaces()).some(([name,ips])=>
+        /^utun\d+$/.test(name) && ips.some(ip=>ip.address===localAddress))
+      if (!tunnel) return
+      return {host:synthetic.address,port:443,localAddress}
+    } finally {probe.close()}
+  }
+  const selected=addresses.find(routable)
+  if (selected) return {host:selected.address,port:443}
+}
+
 export async function openTunnel() {
   const credentials='user:'+randomBytes(24).toString('hex')
   const auth='Basic '+Buffer.from(credentials).toString('base64')
@@ -50,10 +74,10 @@ export async function openTunnel() {
     try {
       // Pin the checked numeric address, including on each subsequent redirect.
       const addresses=await dns.lookup(match[1],{all:true,order:'ipv4first'})
+      const selected=await target(match[1],addresses)
       if (!server.listening || client.destroyed) return
-      const selected=addresses.find(routable)
       if (!selected) return deny('403 Forbidden')
-      const peer=net.createConnection({host:selected.address,port:443})
+      const peer=net.createConnection(selected)
       track(peer)
       client.once('close',()=>peer.destroy())
       peer.once('close',()=>client.destroy())

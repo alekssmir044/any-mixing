@@ -39,8 +39,10 @@ def fetch(url, expected):
 def resources():
     # Keep profiles, tests, recordings and the Mac executable out of the Windows archive.
     names = ['ANY@MIXING.cmd', 'scripts/serve.mjs', 'scripts/local-files.mjs',
-             'scripts/download.mjs', 'scripts/public-tunnel.mjs', 'yt-dlp/COPYING',
+             'scripts/download.mjs', 'scripts/public-tunnel.mjs', 'scripts/yandex.mjs', 'yt-dlp/COPYING',
              'yt-dlp/LICENSE', 'yt-dlp/THIRD_PARTY_LICENSES.txt', 'yt-dlp/README.md']
+    yield 'scripts/yandex-client.mjs', (root / 'node_modules/@dvxch/yandex-music/dist/index.mjs').read_bytes()
+    yield 'scripts/browser-id3-writer.mjs', (root / 'node_modules/browser-id3-writer/dist/browser-id3-writer.mjs').read_bytes()
     dist = root / 'dist'
     for f in sorted(dist.rglob('*')):
         if f.is_symlink():
