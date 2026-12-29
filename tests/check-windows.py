@@ -8,8 +8,12 @@ from struct import unpack_from
 from zipfile import ZipFile
 
 pins = json.loads(Path('scripts/windows.json').read_text('utf-8'))
+modules = {
+    'scripts/yandex-client.mjs': 'node_modules/@dvxch/yandex-music/dist/index.mjs',
+    'scripts/browser-id3-writer.mjs': 'node_modules/browser-id3-writer/dist/browser-id3-writer.mjs',
+}
 files = {'ANY@MIXING.cmd', 'README.txt', 'runtime/node.exe', 'runtime/LICENSE',
-         'scripts/yandex.mjs', 'scripts/yandex-client.mjs', 'scripts/browser-id3-writer.mjs',
+         'scripts/yandex.mjs', *modules,
          'scripts/serve.mjs', 'scripts/download.mjs', 'scripts/public-tunnel.mjs', 'scripts/local-files.mjs',
          'yt-dlp/yt-dlp.exe', 'yt-dlp/COPYING', 'yt-dlp/LICENSE', 'yt-dlp/README.md', 'yt-dlp/THIRD_PARTY_LICENSES.txt'}
 sw = Path('dist/sw.js').read_text('utf-8')
@@ -45,5 +49,5 @@ for arch, machine in [('x64', 0x8664), ('arm64', 0xaa64)]:
             elif file == 'README.txt':
                 assert data.decode('utf-8-sig').replace('\r\n', '\n') == Path('scripts/windows.txt').read_text('utf-8')
             else:
-                assert data == Path(file).read_bytes(), file
+                assert data == Path(modules.get(file, file)).read_bytes(), file
     print('PASS Windows ZIP', arch, len(files), 'files', path.stat().st_size, sha256(path.read_bytes()).hexdigest())

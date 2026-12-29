@@ -11,6 +11,10 @@ $test = Join-Path $env:RUNNER_TEMP "Микс & тест (2026)! $([Guid]::NewGui
 $dir = Join-Path $test 'any@mixing'
 New-Item -ItemType Directory -Path $test | Out-Null
 Write-Host "Testing $zip under $([Environment]::OSVersion) on $arch"
+# Only the source-tree tests and packager need npm. The extracted app runs
+# separately with the restricted PATH below, outside the checkout.
+& npm.cmd ci --prefix $repo --omit=dev --ignore-scripts --no-audit --no-fund
+if ($LASTEXITCODE) { throw 'Source test dependency installation failed' }
 function Check-Hash([string]$File, [string]$Expected) {
     if (!$Expected -or (Get-FileHash -LiteralPath $File -Algorithm SHA256).Hash -ne $Expected) {
         throw "Unexpected SHA-256 for $File"
